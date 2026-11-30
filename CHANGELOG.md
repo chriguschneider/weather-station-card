@@ -6,15 +6,31 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
+## [3.2.0-beta.1] — 2026-11-30
+
+![Left: the new 'Feels like' line under the current temperature. Right: the attribute row and its icons set larger with attributes_size.](https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/3.2-feels-like-and-text-size.png)
+
+**A 'Feels like' line, and larger text where you need it.** Wind and humidity change how cold or warm it feels; the card can now show that under the temperature, off until you turn it on. If the card is hard to read from a distance, the attribute row and weather text can now be larger, and the icon size setting works again.
+
+**Beta.** HACS only offers it if you enabled beta versions for this card: HACS → Weather Station Card → ⋮ → Redownload → pick 3.2.0-beta.1. If anything looks or behaves differently from 3.1.0, please [open an issue](https://github.com/chriguschneider/weather-station-card/issues).
+
+**What you need to do:** nothing. Refresh the browser cache after updating (hard reload, or clear the app cache in the Home Assistant companion app). If you had set `icons_size`, the forecast and main icons follow it again, so check that they still have the size you want.
+
+### Details
+
+#### Added
 
 - New `attributes_size` and `condition_size` options (YAML only) make the attribute row and the weather condition text larger; on narrow cards the attribute row moves onto two lines instead of squeezing.
 - Optional 'Feels like' line under the current temperature. Turn on *Feels like temperature* in the main-panel settings (`show_apparent_temperature: true`); it shows your station's feels-like sensor (`sensors.apparent_temperature`); without one, the card works it out from your station's temperature, humidity and wind, and otherwise uses the value your weather entity provides. Off by default, existing dashboards do not change.
 
-### Fixed
+#### Fixed
 
 - `icons_size` now changes the size of the forecast and main weather icons again.
 - `forecast.labels_font_size` now also sizes the wind speed under the forecast, not only its unit.
+
+#### Under the hood
+
+- Configuration reference and code comments brought in line with these changes; development tools and CI actions updated. Nothing else changes in the card.
 
 ## [3.1.0] — 2026-11-18
 
