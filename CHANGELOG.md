@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The data sources popup now lists the feels-like temperature and where it comes from.
+
 ## [3.2.0-beta.1] — 2026-11-30
 
 ![Left: the new 'Feels like' line under the current temperature. Right: the attribute row and its icons set larger with attributes_size.](https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/3.2-feels-like-and-text-size.png)

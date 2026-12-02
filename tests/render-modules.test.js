@@ -418,6 +418,48 @@ describe('source lines', () => {
     expect(sourceLiveKeys(null)[0]).toBe('temperature');
   });
 
+  it('feels-like follows the temperature line only when shown', () => {
+    expect(sourceLiveKeys({ show_apparent_temperature: true, show_attributes: false }))
+      .toEqual(['temperature', 'apparent_temperature']);
+    expect(sourceLiveKeys({ show_apparent_temperature: true })[1]).toBe('apparent_temperature');
+    expect(sourceLiveKeys({})).not.toContain('apparent_temperature');
+    expect(sourceLiveKeys({ show_apparent_temperature: true, show_main: false }))
+      .not.toContain('apparent_temperature');
+  });
+
+  it('feels-like lines per origin, converted unit, and down sensor alert', () => {
+    const config = { show_apparent_temperature: true, show_attributes: false };
+    const build = (src, overdue = [], displayUnit = '°C', reading = ['12.5', '°C', 12.5]) => {
+      const live = liveCtx({
+        config,
+        states: { 'sensor.f': { state: 'unavailable', last_changed: '2026-11-15T08:05:00Z' } },
+        readings: { temperature: ['10', '°C', 10], apparent_temperature: reading },
+      });
+      live.displayUnits.temperature = displayUnit;
+      return sourceLines({
+        live,
+        liveSources: { temperature: { kind: 'station', entityId: 'sensor.t' }, apparent_temperature: src },
+        overdueIds: new Set(overdue),
+        labelFor: (k) => k,
+        entityName: (eid) => eid,
+      });
+    };
+    const station = build({ kind: 'station', entityId: 'sensor.f' });
+    expect(station.map((l) => l.label)).toEqual(['temperature', 'apparent_temperature']);
+    expect(station[1]).toMatchObject({ kind: 'station', entityId: 'sensor.f', value: '12.5°C' });
+    expect(build({ kind: 'computed', entityId: 'sensor.t' })[1])
+      .toMatchObject({ kind: 'computed', entityId: 'sensor.t', sourceText: en.source_computed });
+    expect(build({ kind: 'weather', entityId: 'weather.home' })[1])
+      .toMatchObject({ kind: 'weather', entityId: 'weather.home' });
+    expect(build({ kind: 'station', entityId: 'sensor.f' }, [], '°F', ['10', '°C', 10])[1].value)
+      .toBe('50°F');
+    const down = { kind: 'weather', entityId: 'weather.home', sensorId: 'sensor.f' };
+    const line = build(down, ['sensor.f'])[1];
+    expect(line.problem).toBe(true);
+    expect(line.note).toContain('sensor.f');
+    expect(sourcesAlert(config, { apparent_temperature: down }, new Set(['sensor.f']))).toBe(true);
+  });
+
   it('alert when a shown value fell back or its sensor is overdue', () => {
     const cfg = { show_attributes: false };
     expect(sourcesAlert(cfg, { temperature: { kind: 'station', entityId: 'sensor.t' } }, new Set())).toBe(false);
