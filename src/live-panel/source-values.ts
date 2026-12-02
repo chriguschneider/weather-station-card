@@ -21,6 +21,10 @@ const VALUE_TEXT: Record<string, TextFn> = {
     const shown = shownValue(ctx, 'temperature');
     return shown ? `${shown.value}${shown.unit}` : '';
   },
+  apparent_temperature: (ctx) => {
+    const shown = shownValue(ctx, 'apparent_temperature');
+    return shown ? `${shown.value}${shown.unit}` : '';
+  },
   humidity: ({ values: v }) => (v.humidity === undefined ? '' : humidityText(v.humidity)),
   dew_point: dewPointText,
   pressure: pressureText,
