@@ -37,6 +37,7 @@ export function sourceLiveKeys(cfg: Record<string, unknown> | null | undefined):
   const c = cfg || {};
   const keys: string[] = [];
   if (c.show_main !== false && c.show_temperature !== false) keys.push('temperature');
+  if (c.show_main !== false && c.show_apparent_temperature === true) keys.push('apparent_temperature');
   if (c.show_attributes !== false) {
     for (const token of resolveAttributesLayout(c as LayoutConfig).flat()) {
       keys.push(...(SOURCE_KEYS_BY_TOKEN[token] ?? []));

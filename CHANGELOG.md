@@ -8,6 +8,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The data sources popup now lists the feels-like temperature and where it comes from.
 - The Portuguese editor now explains that Open-Meteo uses the card’s location when one is configured.
 
 ## [3.2.0-beta.1] — 2026-11-30
