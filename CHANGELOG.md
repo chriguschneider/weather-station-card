@@ -6,10 +6,26 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
+## [3.2.0-beta.2] — 2026-12-05
+
+![The data sources popup on a phone: right under the temperature, the new feels-like line shows its value and that the card calculated it from the station.](https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/3.2-beta2-feels-like-source.png)
+
+**The data sources popup now explains the 'Feels like' value.** Tap the info button and the popup tells you where it comes from: your own feels-like sensor, the card's calculation from your station's temperature, humidity and wind, or your weather service.
+
+**Beta.** Second beta of 3.2. HACS only offers it if you enabled beta versions for this card: HACS → Weather Station Card → ⋮ → Redownload → pick 3.2.0-beta.2. If anything looks or behaves differently from 3.1.0, please [open an issue](https://github.com/chriguschneider/weather-station-card/issues).
+
+**What you need to do:** nothing. Refresh the browser cache after updating (hard reload, or clear the app cache in the Home Assistant companion app).
+
+### Details
+
+#### Fixed
 
 - The data sources popup now lists the feels-like temperature and where it comes from (your sensor, the card's calculation from the station, or the weather entity).
 - The Portuguese editor now explains that Open-Meteo uses the card’s location when one is configured.
+
+#### Under the hood
+
+- Development tools and CI actions updated. Nothing else changes in the card.
 
 ## [3.2.0-beta.1] — 2026-11-30
 
