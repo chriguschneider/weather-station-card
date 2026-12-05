@@ -365,7 +365,7 @@ function buildCardStyles({
      * touch-action:none so a drag never becomes a page scroll. */
     .scroll-timeline {
       position: relative;
-      height: ${Math.max(18, Math.max(8, (labelsBaseSize || 11) - 2) + 9)}px;
+      height: ${Math.max(18, Math.max(9, (labelsBaseSize || 11) - 2) + 9)}px;
       margin: 6px 2px 0 2px;
       border-radius: 4px;
       background: transparent;
@@ -389,7 +389,7 @@ function buildCardStyles({
       border-left: none;
     }
     .scroll-timeline .tl-seg-label {
-      font-size: ${Math.max(8, (labelsBaseSize || 11) - 2)}px;
+      font-size: ${Math.max(9, (labelsBaseSize || 11) - 2)}px;
       line-height: 1;
       color: var(--secondary-text-color, #727272);
       white-space: nowrap;

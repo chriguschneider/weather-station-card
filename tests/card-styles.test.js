@@ -95,6 +95,10 @@ describe('cardStyles scroll timeline size (#576)', () => {
     expect(tl(cardStyles({ ...opts, labelsBaseSize: 11 }))).toEqual({ label: '9px', height: '18px' });
   });
 
+  it('never shrinks below 9px / 18px for a small labels_font_size', () => {
+    expect(tl(cardStyles({ ...opts, labelsBaseSize: 9 }))).toEqual({ label: '9px', height: '18px' });
+  });
+
   it('grows with labels_font_size (16 -> 14px, taller strip)', () => {
     expect(tl(cardStyles({ ...opts, labelsBaseSize: 16 }))).toEqual({ label: '14px', height: '23px' });
   });

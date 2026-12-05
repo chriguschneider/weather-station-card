@@ -8,7 +8,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The day timeline under the scrolling chart can be hidden (`forecast.show_timeline: false`, also in the editor), and its labels now grow with `forecast.labels_font_size`. Without these settings the card looks exactly as before.
+- The day timeline under the scrolling chart can be hidden (`forecast.show_timeline: false`, also in the editor), and its labels now grow with `forecast.labels_font_size` (never smaller than today's 9 px). Without these settings the card looks exactly as before.
 
 ## [3.2.0-beta.2] — 2026-12-05
 
