@@ -357,7 +357,7 @@ describe('renderChartSection (schema-driven)', () => {
     expect(pillValues(container, 'chart_rows')).toEqual([
       'condition_icons', 'show_wind_arrow', 'show_wind_speed',
       'show_date', 'show_sunshine', 'show_precip_probability', 'show_mode_toggle',
-      'show_jump_to_now',
+      'show_jump_to_now', 'show_timeline',
     ]);
   });
 
@@ -365,7 +365,7 @@ describe('renderChartSection (schema-driven)', () => {
     const container = renderInto(renderChartSection, editor, makeCtx());
     expect(pillsOn(container, 'chart_rows')).toEqual([
       'condition_icons', 'show_wind_arrow', 'show_wind_speed',
-      'show_date', 'show_mode_toggle', 'show_jump_to_now',
+      'show_date', 'show_mode_toggle', 'show_jump_to_now', 'show_timeline',
     ]);
   });
 

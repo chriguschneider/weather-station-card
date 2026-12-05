@@ -300,6 +300,19 @@ describe('forecast block', () => {
     expect(off.querySelectorAll('.scroll-indicator')).toHaveLength(2);
   });
 
+  it('show_timeline: shown unless false, in hourly and today', () => {
+    const mk = (forecast) => mount(renderForecastBlock(blockCtx({
+      config: { forecast }, scrolling: true,
+    })));
+    for (const type of ['hourly', 'today']) {
+      expect(mk({ type }).querySelector('.scroll-timeline')).not.toBeNull();
+      expect(mk({ type, show_timeline: true }).querySelector('.scroll-timeline')).not.toBeNull();
+      const off = mk({ type, show_timeline: false });
+      expect(off.querySelector('.scroll-timeline')).toBeNull();
+      expect(off.querySelectorAll('.scroll-indicator')).toHaveLength(2);
+    }
+  });
+
   it('scrolling hourly: deferred rows until the generation is ready, timeline shown', () => {
     const cfg = { show_main: false, forecast: { type: 'hourly', chart_height: 180, disable_animation: true } };
     const deferred = mount(renderForecastBlock(blockCtx({
