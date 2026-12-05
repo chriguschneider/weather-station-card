@@ -21,6 +21,7 @@ export interface ForecastBlockConfig {
     type?: string;
     show_mode_toggle?: boolean;
     show_jump_to_now?: boolean;
+    show_timeline?: boolean;
     disable_animation?: boolean;
     condition_icons?: boolean;
     show_wind_forecast?: boolean;
@@ -262,7 +263,8 @@ function renderReadyBlock(ctx: ForecastBlockCtx): TemplateResult {
             ${renderModeToggle(config, ctx.onModeToggle)}
             ${config.show_main === false ? ctx.renderSourcesButton() : ''}
             ${scrolling ? renderScrollControls(config.forecast?.show_jump_to_now !== false) : ''}
-            ${scrolling && (fcType === 'hourly' || fcType === 'today')
+            ${scrolling && config.forecast?.show_timeline !== false
+              && (fcType === 'hourly' || fcType === 'today')
               ? renderScrollTimeline(ctx.forecasts, ctx.calendar, ctx.language, ctx.visibleBars)
               : ''}
           </div>

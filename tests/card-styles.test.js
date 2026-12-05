@@ -83,6 +83,27 @@ describe('cardStyles wind speed size (#555)', () => {
   });
 });
 
+describe('cardStyles scroll timeline size (#576)', () => {
+  const tl = (css) => {
+    const wide = css.slice(0, css.indexOf('@container wsc-card (max-width: 360px)'));
+    const label = rulesFor(wide, '.scroll-timeline .tl-seg-label')[0].match(/font-size:\s*([^;]+);/)[1].trim();
+    const height = rulesFor(wide, '.scroll-timeline')[0].match(/height:\s*([^;]+);/)[1].trim();
+    return { label, height };
+  };
+
+  it('is a 9px label in an 18px strip at the default 11', () => {
+    expect(tl(cardStyles({ ...opts, labelsBaseSize: 11 }))).toEqual({ label: '9px', height: '18px' });
+  });
+
+  it('never shrinks below 9px / 18px for a small labels_font_size', () => {
+    expect(tl(cardStyles({ ...opts, labelsBaseSize: 9 }))).toEqual({ label: '9px', height: '18px' });
+  });
+
+  it('grows with labels_font_size (16 -> 14px, taller strip)', () => {
+    expect(tl(cardStyles({ ...opts, labelsBaseSize: 16 }))).toEqual({ label: '14px', height: '23px' });
+  });
+});
+
 describe('cardStyles current temperature size', () => {
   const css = cardStyles(opts);
 

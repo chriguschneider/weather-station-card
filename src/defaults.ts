@@ -39,6 +39,8 @@ export const DEFAULTS_FORECAST = {
   show_mode_toggle: true,
   // false leaves out the button that scrolls the chart back to now.
   show_jump_to_now: true,
+  // false hides the day strip under the scrolling chart.
+  show_timeline: true,
   '12hourformat': false,
 } as const;
 
