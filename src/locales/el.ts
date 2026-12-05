@@ -71,6 +71,7 @@ const el: LocaleEntry = {
   'source_station': 'Σταθμός',
   'source_weather': 'Υπηρεσία καιρού',
   'source_computed': 'Υπολογισμένο από την τοποθεσία',
+  'source_computed_station': 'Υπολογισμένο από τον σταθμό',
   'legend_measured': 'Μετρημένο',
   'legend_forecast': 'Πρόγνωση',
   'legend_measured_note': 'μετρημένο',

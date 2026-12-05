@@ -71,6 +71,7 @@ const da: LocaleEntry = {
   'source_station': 'Station',
   'source_weather': 'Vejrtjeneste',
   'source_computed': 'Beregnet ud fra placeringen',
+  'source_computed_station': 'Beregnet ud fra stationen',
   'legend_measured': 'Målt',
   'legend_forecast': 'Prognose',
   'legend_measured_note': 'målt',

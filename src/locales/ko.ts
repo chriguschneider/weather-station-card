@@ -71,6 +71,7 @@ const ko: LocaleEntry = {
   'source_station': '관측소',
   'source_weather': '날씨 서비스',
   'source_computed': '위치로 계산됨',
+  'source_computed_station': '관측소 값으로 계산됨',
   'legend_measured': '측정값',
   'legend_forecast': '예보',
   'legend_measured_note': '측정',

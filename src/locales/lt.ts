@@ -71,6 +71,7 @@ const lt: LocaleEntry = {
   'source_station': 'Stotis',
   'source_weather': 'Orų tarnyba',
   'source_computed': 'Apskaičiuota pagal vietą',
+  'source_computed_station': 'Apskaičiuota pagal stotį',
   'legend_measured': 'Išmatuota',
   'legend_forecast': 'Prognozė',
   'legend_measured_note': 'išmatuota',

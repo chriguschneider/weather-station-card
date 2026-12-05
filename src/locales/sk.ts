@@ -71,6 +71,7 @@ const sk: LocaleEntry = {
   'source_station': 'Stanica',
   'source_weather': 'Meteorologická služba',
   'source_computed': 'Vypočítané z polohy',
+  'source_computed_station': 'Vypočítané zo stanice',
   'legend_measured': 'Namerané',
   'legend_forecast': 'Predpoveď',
   'legend_measured_note': 'namerané',

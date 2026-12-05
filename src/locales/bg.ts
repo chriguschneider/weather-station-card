@@ -71,6 +71,7 @@ const bg: LocaleEntry = {
   'source_station': 'Станция',
   'source_weather': 'Метеорологична услуга',
   'source_computed': 'Изчислено от местоположението',
+  'source_computed_station': 'Изчислено от станцията',
   'legend_measured': 'Измерено',
   'legend_forecast': 'Прогноза',
   'legend_measured_note': 'измерено',

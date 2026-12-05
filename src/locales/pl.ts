@@ -71,6 +71,7 @@ const pl: LocaleEntry = {
   'source_station': 'Stacja',
   'source_weather': 'Serwis pogodowy',
   'source_computed': 'Obliczone na podstawie lokalizacji',
+  'source_computed_station': 'Obliczone na podstawie stacji',
   'legend_measured': 'Zmierzone',
   'legend_forecast': 'Prognoza',
   'legend_measured_note': 'zmierzone',

@@ -71,6 +71,7 @@ const ru: LocaleEntry = {
   'source_station': 'Станция',
   'source_weather': 'Погодный сервис',
   'source_computed': 'Рассчитано по местоположению',
+  'source_computed_station': 'Рассчитано по данным станции',
   'legend_measured': 'Измерено',
   'legend_forecast': 'Прогноз',
   'legend_measured_note': 'измерено',

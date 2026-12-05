@@ -71,6 +71,7 @@ const nl: LocaleEntry = {
   'source_station': 'Station',
   'source_weather': 'Weerdienst',
   'source_computed': 'Berekend op basis van de locatie',
+  'source_computed_station': 'Berekend op basis van het station',
   'legend_measured': 'Gemeten',
   'legend_forecast': 'Verwachting',
   'legend_measured_note': 'gemeten',
