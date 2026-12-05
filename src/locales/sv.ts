@@ -71,6 +71,7 @@ const sv: LocaleEntry = {
   'source_station': 'Station',
   'source_weather': 'Vädertjänst',
   'source_computed': 'Beräknat utifrån platsen',
+  'source_computed_station': 'Beräknat utifrån stationen',
   'legend_measured': 'Uppmätt',
   'legend_forecast': 'Prognos',
   'legend_measured_note': 'uppmätt',

@@ -71,6 +71,7 @@ const ca: LocaleEntry = {
   'source_station': 'Estació',
   'source_weather': 'Servei meteorològic',
   'source_computed': 'Calculat a partir de la ubicació',
+  'source_computed_station': 'Calculat a partir de l’estació',
   'legend_measured': 'Mesurat',
   'legend_forecast': 'Previsió',
   'legend_measured_note': 'mesurat',

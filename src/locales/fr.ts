@@ -45,6 +45,7 @@ const fr: LocaleEntry = {
   'source_station': 'Station',
   'source_weather': 'Service météo',
   'source_computed': 'Calculé à partir de l’emplacement',
+  'source_computed_station': 'Calculé à partir de la station',
   'legend_measured': 'Mesuré',
   'legend_forecast': 'Prévision',
   'legend_measured_note': 'mesuré',

@@ -71,6 +71,7 @@ const fi: LocaleEntry = {
   'source_station': 'Sääasema',
   'source_weather': 'Sääpalvelu',
   'source_computed': 'Laskettu sijainnin perusteella',
+  'source_computed_station': 'Laskettu aseman perusteella',
   'legend_measured': 'Mitattu',
   'legend_forecast': 'Ennuste',
   'legend_measured_note': 'mitattu',

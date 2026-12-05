@@ -71,6 +71,7 @@ const nb: LocaleEntry = {
   'source_station': 'Stasjon',
   'source_weather': 'Værtjeneste',
   'source_computed': 'Beregnet ut fra stedet',
+  'source_computed_station': 'Beregnet ut fra stasjonen',
   'legend_measured': 'Målt',
   'legend_forecast': 'Varsel',
   'legend_measured_note': 'målt',

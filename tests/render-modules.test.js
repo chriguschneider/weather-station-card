@@ -429,9 +429,9 @@ describe('source lines', () => {
 
   it('feels-like lines per origin, converted unit, and down sensor alert', () => {
     const config = { show_apparent_temperature: true, show_attributes: false };
-    const build = (src, overdue = [], displayUnit = '°C', reading = ['12.5', '°C', 12.5]) => {
+    const build = (src, overdue = [], displayUnit = '°C', reading = ['12.5', '°C', 12.5], cfg = config) => {
       const live = liveCtx({
-        config,
+        config: cfg,
         states: { 'sensor.f': { state: 'unavailable', last_changed: '2026-11-15T08:05:00Z' } },
         readings: { temperature: ['10', '°C', 10], apparent_temperature: reading },
       });
@@ -448,7 +448,11 @@ describe('source lines', () => {
     expect(station.map((l) => l.label)).toEqual(['temperature', 'apparent_temperature']);
     expect(station[1]).toMatchObject({ kind: 'station', entityId: 'sensor.f', value: '12.5°C' });
     expect(build({ kind: 'computed', entityId: 'sensor.t' })[1])
-      .toMatchObject({ kind: 'computed', entityId: 'sensor.t', sourceText: en.source_computed });
+      .toMatchObject({ kind: 'computed', entityId: 'sensor.t', sourceText: en.source_computed_station });
+    expect(en.source_computed_station).not.toBe(en.source_computed);
+    const custom = { ...config, source_labels: { computed: 'calc' } };
+    expect(build({ kind: 'computed', entityId: 'sensor.t' }, [], '°C', ['12.5', '°C', 12.5], custom)[1].sourceText)
+      .toBe('calc');
     expect(build({ kind: 'weather', entityId: 'weather.home' })[1])
       .toMatchObject({ kind: 'weather', entityId: 'weather.home' });
     expect(build({ kind: 'station', entityId: 'sensor.f' }, [], '°F', ['10', '°C', 10])[1].value)

@@ -32,7 +32,7 @@ const SOURCE_KEYS_BY_TOKEN: Readonly<Partial<Record<AttributeToken, ReadonlyArra
 type LayoutConfig = Parameters<typeof resolveAttributesLayout>[0];
 
 /** Live keys the card shows, in the card's order: main temperature,
- *  then the attribute layout column by column. */
+ *  feels-like temperature, then the attribute layout column by column. */
 export function sourceLiveKeys(cfg: Record<string, unknown> | null | undefined): string[] {
   const c = cfg || {};
   const keys: string[] = [];
@@ -128,17 +128,21 @@ export function sourceLines(ctx: SourceLinesCtx): SourceLine[] {
     weather: live.str('source_weather'),
     computed: live.str('source_computed'),
   };
+  const stationComputed = live.str('source_computed_station');
   const lines: SourceLine[] = [];
   for (const key of sourceLiveKeys(cfg)) {
     const src = ctx.liveSources[key];
     if (!src) continue;
     const value = sourceValueText(live, key);
     if (!value) continue;
+    // A computed feels-like comes from the station's readings; the shared
+    // computed text is worded for sun and moon (location).
+    const computed = key === 'apparent_temperature' ? stationComputed : defaults.computed;
     const line: SourceLine = {
       label: ctx.labelFor(key),
       value,
       kind: src.kind,
-      sourceText: sourceLabel(src.kind, cfg.source_labels as SourceLabels | undefined, defaults),
+      sourceText: sourceLabel(src.kind, cfg.source_labels as SourceLabels | undefined, { ...defaults, computed }),
       ...(src.entityId ? { entityId: src.entityId, entityName: ctx.entityName(src.entityId) } : {}),
     };
     if (isSensorProblem(src, ctx.overdueIds)) line.problem = true;

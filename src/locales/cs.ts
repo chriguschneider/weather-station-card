@@ -71,6 +71,7 @@ const cs: LocaleEntry = {
   'source_station': 'Stanice',
   'source_weather': 'Meteorologická služba',
   'source_computed': 'Vypočteno z polohy',
+  'source_computed_station': 'Vypočteno ze stanice',
   'legend_measured': 'Naměřeno',
   'legend_forecast': 'Předpověď',
   'legend_measured_note': 'naměřeno',

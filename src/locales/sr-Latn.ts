@@ -72,6 +72,7 @@ const sr_Latn: LocaleEntry = {
   'source_station': 'Stanica',
   'source_weather': 'Meteorološki servis',
   'source_computed': 'Izračunato na osnovu lokacije',
+  'source_computed_station': 'Izračunato na osnovu stanice',
   'legend_measured': 'Izmereno',
   'legend_forecast': 'Prognoza',
   'legend_measured_note': 'izmereno',

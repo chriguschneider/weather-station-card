@@ -72,6 +72,7 @@ const de: LocaleEntry = {
   'source_station': 'Station',
   'source_weather': 'Wetterdienst',
   'source_computed': 'Aus dem Standort berechnet',
+  'source_computed_station': 'Aus den Stationswerten berechnet',
   'legend_measured': 'Gemessen',
   'legend_forecast': 'Prognose',
   'legend_measured_note': 'gemessen',

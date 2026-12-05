@@ -71,6 +71,7 @@ const ro: LocaleEntry = {
   'source_station': 'Stație',
   'source_weather': 'Serviciu meteo',
   'source_computed': 'Calculat pe baza locației',
+  'source_computed_station': 'Calculat pe baza stației',
   'legend_measured': 'Măsurat',
   'legend_forecast': 'Prognoză',
   'legend_measured_note': 'măsurat',

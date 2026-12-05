@@ -71,6 +71,7 @@ const uk: LocaleEntry = {
   'source_station': 'Станція',
   'source_weather': 'Погодний сервіс',
   'source_computed': 'Обчислено за розташуванням',
+  'source_computed_station': 'Обчислено за даними станції',
   'legend_measured': 'Виміряно',
   'legend_forecast': 'Прогноз',
   'legend_measured_note': 'виміряно',

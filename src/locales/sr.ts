@@ -72,6 +72,7 @@ const sr: LocaleEntry = {
   'source_station': 'Станица',
   'source_weather': 'Метеоролошки сервис',
   'source_computed': 'Израчунато на основу локације',
+  'source_computed_station': 'Израчунато на основу станице',
   'legend_measured': 'Измерено',
   'legend_forecast': 'Прогноза',
   'legend_measured_note': 'измерено',

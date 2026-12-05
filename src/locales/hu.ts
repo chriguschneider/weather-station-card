@@ -71,6 +71,7 @@ const hu: LocaleEntry = {
   'source_station': 'Állomás',
   'source_weather': 'Időjárás-szolgáltatás',
   'source_computed': 'A helyszín alapján számítva',
+  'source_computed_station': 'Az állomás alapján számítva',
   'legend_measured': 'Mért',
   'legend_forecast': 'Előrejelzés',
   'legend_measured_note': 'mért',
