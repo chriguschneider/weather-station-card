@@ -10,6 +10,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The day timeline under the scrolling chart can be hidden (`forecast.show_timeline: false`, also in the editor), and its labels now grow with `forecast.labels_font_size` (never smaller than today's 9 px). Without these settings the card looks exactly as before.
 
+### Fixed
+
+- Wind directions in Portuguese now use local abbreviations for west and nearby directions, such as O, SO and NO.
+
 ## [3.2.0-beta.2] — 2026-12-05
 
 ![The data sources popup on a phone: right under the temperature, the new feels-like line shows its value and that the card calculated it from the station.](https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/3.2-beta2-feels-like-source.png)
