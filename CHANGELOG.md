@@ -6,13 +6,26 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
+## [3.2.0-beta.3] — 2026-12-08
 
-- The day timeline under the scrolling chart can be hidden (`forecast.show_timeline: false`, also in the editor), and its labels now grow with `forecast.labels_font_size` (never smaller than today's 9 px). Without these settings the card looks exactly as before.
+![Three cards in the hourly view: on the left the day timeline under the chart as before, in the middle the same timeline with larger labels from labels_font_size 16, on the right the card with the timeline switched off.](https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/3.2-beta3-day-timeline.png)
 
-### Fixed
+**The day timeline under the scrolling chart can now be hidden.** It is the thin strip with "Mon 7", "Tue 8" that appears in the hourly and today view. Switch it off in the editor if you don't need it, or keep it and let its labels grow with your chart text size.
 
-- Wind directions in Portuguese now use local abbreviations for west and nearby directions, such as O, SO and NO.
+**Beta.** Third beta of 3.2. HACS only offers it if you enabled beta versions for this card: HACS → Weather Station Card → ⋮ → Redownload → pick 3.2.0-beta.3. If anything looks or behaves differently from 3.1.0, please [open an issue](https://github.com/chriguschneider/weather-station-card/issues).
+
+**What you need to do:** nothing. Refresh the browser cache after updating (hard reload, or clear the app cache in the Home Assistant companion app). If you set `forecast.labels_font_size` above 11, the timeline labels now grow with it; set `forecast.show_timeline: false` if you would rather not see the strip.
+
+### Details
+
+#### Added
+
+- `forecast.show_timeline` (on by default, also in the editor) hides the day timeline under the scrolling chart. The chart still scrolls by swipe, with the arrows and with the jump-to-now button.
+- The timeline labels follow `forecast.labels_font_size`: 2 px smaller than the chart labels and never smaller than 9 px, so with the default size nothing changes.
+
+#### Fixed
+
+- Wind directions in Portuguese now use the local abbreviations for west and nearby directions: O, SO and NO instead of W, SW and NW.
 
 ## [3.2.0-beta.2] — 2026-12-05
 
