@@ -94,3 +94,4 @@ becomes `Superseded by NNNN`.
 - [0033 — Data-source lifecycle as a Lit ReactiveController, pure chart builder](./0033-data-source-reactive-controller.md) (Accepted)
 - [0034 — Render path as module functions, precip-rate derivation as a controller](./0034-render-path-modules-and-precip-rate-controller.md) (Accepted)
 - [0035 — Canonical units inside, display units at the edge](./0035-canonical-units-inside-display-units-at-the-edge.md) (Accepted)
+- [0036 — Sunshine from an illuminance sensor: calibrate the sensor, estimate the beam, cross-check with Open-Meteo](./0036-sunshine-from-illuminance-calibrated-beam.md) (Accepted)

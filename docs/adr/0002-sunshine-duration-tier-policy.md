@@ -68,3 +68,14 @@ Configuration knobs live under `condition_mapping.*` so the user can opt in / ou
 - [`../../src/condition-classifier.ts`](../../src/condition-classifier.ts) — `clearSkyLuxFactory`
 - [Issue #6](https://github.com/chriguschneider/weather-station-card/issues/6) — original A1/A2/A3/A6 decisions
 - [Issue #66](https://github.com/chriguschneider/weather-station-card/issues/66) — Method B2 lux-derivation
+
+## Amendment 2026-12-13 (#583): the lux derivation and the fallback rule
+
+The past tier's lux derivation (B2) no longer compares against a fixed
+ratio of 0.6; it calibrates the sensor and estimates the direct beam, see
+[ADR-0036](./0036-sunshine-from-illuminance-calibrated-beam.md).
+`condition_mapping.sunshine_lux_ratio` remains as the switch back to the
+fixed ratio. Since #160 a configured source with no value for a day
+shows 0 h and does not fall back to the forecast tier; ADR-0036 keeps
+that for a usable source and lets Open-Meteo fill the columns when the
+illuminance sensor cannot be calibrated. Decided by: owner, ADR-0036.
