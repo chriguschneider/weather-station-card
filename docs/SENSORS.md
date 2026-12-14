@@ -105,6 +105,9 @@ Notes:
 
 ## Sunshine duration
 
+The short version of where the hours come from, per view and per
+sensor, is in [How the sunshine bar works](SUNSHINE.md).
+
 Set `forecast.show_sunshine: true` and you're done. The card adds a
 yellow half-bar on the right of every column (precipitation keeps the
 left half) and a small "Xh" label at the top of the column. Sunshine

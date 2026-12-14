@@ -134,6 +134,7 @@ Betas, manual install and what to do after an update:
 | [Configuration](docs/CONFIGURATION.md) | every option, with examples |
 | [Modes](docs/MODES.md) | the nine combinations of blocks and views |
 | [Sensors](docs/SENSORS.md) | rain, sunshine and which sensor goes where |
+| [Sunshine](docs/SUNSHINE.md) | where the sunshine bar gets its hours, and what to check when they look wrong |
 | [Conditions](docs/CONDITIONS.md) | how the weather symbol is worked out |
 | [Next rain](docs/NEXT-RAIN.md) · [Snow line](docs/SNOW-LINE.md) | the rows fed by the MeteoSwiss integrations |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | error banners and common gotchas |
