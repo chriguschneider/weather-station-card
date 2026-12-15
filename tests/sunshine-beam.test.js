@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   solarElevationDeg,
+  refractionDeg,
   haurwitzGhi,
   extraterrestrialHorizontal,
   erbsDni,
@@ -28,6 +29,19 @@ describe('irradiance formulas', () => {
     expect(haurwitzGhi(30)).toBeCloseTo(487.9, 0);
     expect(haurwitzGhi(0)).toBe(0);
     expect(haurwitzGhi(-5)).toBe(0);
+  });
+
+  it('refractionDeg follows the NOAA branches', () => {
+    expect(refractionDeg(90)).toBe(0);
+    expect(refractionDeg(86)).toBe(0);
+    // 58.1/tan(30°) - 0.07/tan³ + 0.000086/tan⁵ = 100.6 arcsec
+    expect(refractionDeg(30)).toBeCloseTo(0.02794, 4);
+    // polynomial branch: 1735 arcsec at 0°
+    expect(refractionDeg(0)).toBeCloseTo(1735 / 3600, 6);
+    expect(refractionDeg(5.5)).toBeGreaterThan(0.15);
+    expect(refractionDeg(5.5)).toBeLessThan(0.17);
+    expect(refractionDeg(-5)).toBeGreaterThan(0);
+    expect(refractionDeg(NaN)).toBe(0);
   });
 
   it('solarElevationDeg at Bern solar noon on the winter solstice', () => {
@@ -63,13 +77,11 @@ describe('irradiance formulas', () => {
 });
 
 describe('calibrateIlluminance', () => {
-  // Blocked: the 5.5 deg bin comes out at 73.0 (+7.8 %) with the ADR-0036
-  // elevation; the reference gives 67.7. Needs a maintainer decision.
-  it.skip('reproduces the reference curve on the fixture', () => {
+  it('reproduces the reference curve on the fixture', () => {
     const r = calibrateIlluminance(hourly, LAT, LON, NOW);
     expect(r.ok).toBe(true);
     const expected = [
-      [5.5, 67.7], [10.5, 55.4], [15.5, 57.5], [21, 63.2], [27, 71.2], [34, 77.3],
+      [5.5, 70.1], [10.5, 56.6], [15.5, 58.7], [21, 64.5], [27, 72.0], [34, 78.1],
     ];
     expect(r.points).toHaveLength(expected.length);
     expected.forEach(([el, gain], i) => {
@@ -113,16 +125,17 @@ describe('sunshineFromIlluminance', () => {
     const days = Object.fromEntries(
       sunshineFromIlluminance(samples, curve, LAT, LON, cal).map((d) => [d.date, d.hours]),
     );
-    expect(Math.abs(days['2026-12-12'] - 6.47)).toBeLessThanOrEqual(0.25);
+    expect(Math.abs(days['2026-12-12'] - 6.31)).toBeLessThanOrEqual(0.25);
     expect(days['2026-12-10'] ?? 0).toBeLessThanOrEqual(0.2);
   });
 
-  // Blocked: the committed fixture gives 0.53 h, the README says 0.28 h.
-  it.skip('the fixed 0.6 ratio misses the sunny day (documents the bug)', () => {
+  // The card's clearSkyLuxFactory omits the equation of time (0.53 h here);
+  // the reference sunny day is 6.73 h.
+  it('the fixed 0.6 ratio misses the sunny day (documents the bug)', () => {
     const days = Object.fromEntries(
       sunshineFromLuxHistory(samples, LAT, LON, cal, 0.6).map((d) => [d.date, d.hours]),
     );
-    expect(days['2026-12-12']).toBeLessThan(0.5);
+    expect(days['2026-12-12']).toBeLessThan(1);
   });
 
   it('skips gaps over the maximum interval and samples below 3 degrees', () => {

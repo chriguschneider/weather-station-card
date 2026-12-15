@@ -38,6 +38,22 @@ export interface HourlyMean {
   mean: number;
 }
 
+/** Atmospheric refraction in degrees for a geometric elevation (NOAA Solar Calculator). */
+export function refractionDeg(h: number): number {
+  if (Number.isNaN(h) || h > 85) return 0;
+  let arcsec: number;
+  if (h > 5) {
+    const t = Math.tan(h * RAD);
+    arcsec = 58.1 / t - 0.07 / t ** 3 + 0.000086 / t ** 5;
+  } else if (h > -0.575) {
+    arcsec = 1735 - 518.2 * h + 103.4 * h ** 2 - 12.79 * h ** 3 + 0.711 * h ** 4;
+  } else {
+    arcsec = -20.774 / Math.tan(h * RAD);
+  }
+  return arcsec / 3600;
+}
+
+/** Apparent sun elevation in degrees: geometric plus refraction (ADR-0036). */
 export function solarElevationDeg(date: Date, lat: number, lon: number): number {
   const jd = date.valueOf() / DAY_MS + J1970 - 0.5;
   const { dec, eot } = sunNoaa(jd);
@@ -46,7 +62,8 @@ export function solarElevationDeg(date: Date, lat: number, lon: number): number 
   const phi = lat * RAD;
   const sinAlt =
     Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hourAngle);
-  return Math.asin(Math.max(-1, Math.min(1, sinAlt))) / RAD;
+  const geometric = Math.asin(Math.max(-1, Math.min(1, sinAlt))) / RAD;
+  return geometric + refractionDeg(geometric);
 }
 
 /** Clear-sky global horizontal irradiance, W/m². */
