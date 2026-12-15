@@ -152,6 +152,19 @@ Formulas and constants, with their sources:
 - *Use the sensor in the hourly and today views too* — not decided
   here; those views stay on Open-Meteo.
 
+## Amendment 2026-12-15 (#583): apparent sun elevation
+
+Every sun elevation in this ADR (the 3° limit, the calibration bins,
+Haurwitz, `kt` and Erbs) is the apparent elevation: the geometric
+elevation from `sunNoaa` plus the atmospheric refraction correction of
+the NOAA Solar Calculator (in arcseconds, h in degrees: above 5°
+`58.1/tan h − 0.07/tan³ h + 0.000086/tan⁵ h`; from −0.575° to 5°
+`1735 − 518.2·h + 103.4·h² − 12.79·h³ + 0.711·h⁴`; above 85° none).
+pvlib's Haurwitz takes the apparent zenith too. It matters only at low
+sun: +0.16° at 5.5° moves the lowest calibration bin by about 4 %; the
+per-day estimate on the fixtures does not change. The reference values
+in the fixture README are recomputed with it. Decided by: owner.
+
 ## Related
 
 - [ADR-0002](./0002-sunshine-duration-tier-policy.md) — tier policy; amended by this ADR
