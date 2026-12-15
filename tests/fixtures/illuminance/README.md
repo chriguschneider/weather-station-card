@@ -15,10 +15,18 @@ Reference for the two days, from a sensor that counts direct normal
 irradiance above 120 W/m² (reconstructed from a PV plant): 0.00 h on
 2026-12-10, 6.73 h on 2026-12-12.
 
-A Python reference implementation of ADR-0036 gives on these files, with
-`now` = 2026-12-13T00:00+01:00:
+Reference values, recomputed on 2026-12-15 by an independent
+implementation of ADR-0036 with the apparent sun elevation (see the
+ADR's amendment of 2026-12-15), with `now` = 2026-12-13T00:00+01:00:
 
-- calibration points (elevation, lux per W/m²): 5.5 → 67.7, 10.5 → 55.4,
-  15.5 → 57.5, 21 → 63.2, 27 → 71.2, 34 → 77.3
-- estimate: 0.04 h on 2026-12-10, 6.47 h on 2026-12-12
-- the fixed-ratio rule at 0.6: 0.03 h and 0.28 h
+- calibration points (elevation, lux per W/m²): 5.5 → 70.1, 10.5 → 56.6,
+  15.5 → 58.7, 21 → 64.5, 27 → 72.0, 34 → 78.1
+- estimate: 0.02 h on 2026-12-10, 6.31 h on 2026-12-12
+- the fixed-ratio rule at 0.6, with the card's own clear-sky reference
+  (`clearSkyLuxFactory`, no equation of time): 0.01 h and 0.53 h; with
+  the NOAA sun position it would be 0.32 h on 2026-12-12
+
+The first Python reference behind ADR-0036 (calibration 67.7, 55.4, 57.5,
+63.2, 71.2, 77.3; estimate 0.04 h and 6.47 h; fixed ratio 0.03 h and
+0.28 h) was not kept and its sun position cannot be reproduced exactly.
+With the geometric elevation the lowest bin comes out at 73.0.
