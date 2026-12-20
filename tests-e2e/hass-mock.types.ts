@@ -71,5 +71,9 @@ export interface FixtureBag {
    *  Feeds the B2 lux-sunshine derivation for the daily station
    *  columns. */
   luxHistory?: Record<string, Array<{ s: string; lu: number }>>;
+  /** Hourly `mean` buckets over the 60-day calibration window of the
+   *  beam estimate. Answers `statistics_during_period` with period
+   *  'hour' when the requested span exceeds 30 days. */
+  luxCalibration?: Record<string, RecorderStatBucket[]>;
 }
 
