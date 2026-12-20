@@ -28,6 +28,7 @@ export default {
         'src/format-utils.ts',
         'src/forecast-utils.ts',
         'src/sunshine-source.ts',
+        'src/sunshine-beam.ts',
         'src/openmeteo-source.ts',
         // chart/plugins.ts is now a barrel re-export (#57); the
         // actual plugin code lives in chart/plugins/*.ts.
