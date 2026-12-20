@@ -34,12 +34,12 @@ describe('irradiance formulas', () => {
   it('refractionDeg follows the NOAA branches', () => {
     expect(refractionDeg(90)).toBe(0);
     expect(refractionDeg(86)).toBe(0);
-    // 58.1/tan(30°) - 0.07/tan³ + 0.000086/tan⁵ = 100.6 arcsec
-    expect(refractionDeg(30)).toBeCloseTo(0.02794, 4);
+    // 58.1/tan(30°) - 0.07/tan³ + 0.000086/tan⁵ = 100.27 arcsec
+    expect(refractionDeg(30)).toBeCloseTo(0.02785, 4);
     // polynomial branch: 1735 arcsec at 0°
     expect(refractionDeg(0)).toBeCloseTo(1735 / 3600, 6);
-    expect(refractionDeg(5.5)).toBeGreaterThan(0.15);
-    expect(refractionDeg(5.5)).toBeLessThan(0.17);
+    // lowest calibration bin: 535.4 arcsec at 5.5°
+    expect(refractionDeg(5.5)).toBeCloseTo(0.14871, 4);
     expect(refractionDeg(-5)).toBeGreaterThan(0);
     expect(refractionDeg(NaN)).toBe(0);
   });
