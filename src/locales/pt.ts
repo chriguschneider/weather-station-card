@@ -20,7 +20,7 @@ const pt: LocaleEntry = {
   'history': 'Histórico',
   'close': 'Fechar',
   'tempHi': 'Temperatura máxima',
-  'tempLo': 'Temperatura noite',
+  'tempLo': 'Temperatura mínima',
   'precip': 'Precipitação',
   'sunshine': 'Sol',
   'feelsLike': 'Sensação Térmica',

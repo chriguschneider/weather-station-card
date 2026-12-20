@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The Portuguese forecast chart now labels the lowest temperature as the minimum for the period.
+
 ## [3.2.0-beta.3] — 2026-12-08
 
 ![Three cards in the hourly view: on the left the day timeline under the chart as before, in the middle the same timeline with larger labels from labels_font_size 16, on the right the card with the timeline switched off.](https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/3.2-beta3-day-timeline.png)
