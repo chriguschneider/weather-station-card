@@ -57,7 +57,7 @@ const SUN_HORIZON = -0.833 * RAD;
 // Declination and equation of time (in days) at Julian date `jd`, after the
 // NOAA solar calculator (Meeus, Astronomical Algorithms ch. 25 and 28).
 // suncalc's cheaper series drifts by ~2 min against astral in late October.
-function sunNoaa(jd: number): { dec: number; eot: number } {
+export function sunNoaa(jd: number): { dec: number; eot: number } {
   const t = (jd - J2000) / 36525;
   const l0 = RAD * ((280.46646 + t * (36000.76983 + t * 0.0003032)) % 360);
   const m = RAD * (357.52911 + t * (35999.05029 - 0.0001537 * t));
