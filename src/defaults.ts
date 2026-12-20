@@ -24,6 +24,10 @@ export const DEFAULTS_FORECAST = {
   openmeteo_history: false,
   // Master switch: false never contacts Open-Meteo. YAML only.
   openmeteo: true,
+  // Daily measured sunshine estimated from `sensors.illuminance` when no
+  // `sensors.sunshine_duration` is set (ADR-0036); false leaves those
+  // columns to Open-Meteo. YAML only.
+  sunshine_from_illuminance: true,
   condition_icons: true,
   // Deprecated: only an explicit `false` still switches the forecast wind
   // rows off (live-panel/wind-rows.ts, render/forecast-block.ts).

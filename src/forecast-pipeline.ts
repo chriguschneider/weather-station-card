@@ -111,11 +111,15 @@ function cloudExponent(cfg: CardConfig, granularity: Granularity): number | null
 
 // Station sunshine: the sensor (or the lux derivation) fills it only
 // in daily mode; the hourly recorder builder carries none. `needsOm`
-// is true when Open-Meteo has to fill the station columns.
+// is true when Open-Meteo has to fill the station columns, or may have
+// to: an illuminance sensor that cannot be calibrated leaves them to
+// Open-Meteo (ADR-0036, step 5).
 function stationSunshine(cfg: CardConfig, type: ForecastType, om: boolean): { part: SunshineParts['station']; needsOm: boolean } {
   if (cfg.show_station === false || !hasStationSensor(cfg.sensors)) return { part: null, needsOm: false };
-  const fromSensor = type === 'daily' && (!!cfg.sensors.sunshine_duration || !!cfg.sensors.illuminance);
-  if (fromSensor) return { part: 'sensor', needsOm: false };
+  if (type === 'daily' && cfg.sensors.sunshine_duration) return { part: 'sensor', needsOm: false };
+  const fromIlluminance = type === 'daily' && !!cfg.sensors.illuminance
+    && cfg.forecast?.sunshine_from_illuminance !== false;
+  if (fromIlluminance) return { part: 'sensor', needsOm: true };
   return { part: om ? 'openmeteo' : null, needsOm: true };
 }
 
