@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Measured sunshine estimated from an illuminance sensor no longer reads far too low in winter and at low sun. The card now calibrates the sensor on its own clear hours of the last 60 days and counts the time with direct sun. If the sensor cannot be calibrated yet (for example fewer than 14 days of statistics, or a sensor indoors), the daily view shows Open-Meteo's sunshine instead of 0 h. Nothing to do. If you set `condition_mapping.sunshine_lux_ratio`, you keep the old method until you remove that key. `forecast.sunshine_from_illuminance: false` switches the estimate off and takes Open-Meteo instead.
+
 ### Fixed
 
 - The Portuguese forecast chart now labels the lowest temperature as the minimum for the period.

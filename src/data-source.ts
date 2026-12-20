@@ -772,8 +772,8 @@ export class MeasuredDataSource {
     }
     const loc = resolveLocation(this.config, this.hass);
     if (!loc) return null;
-    const lat = loc.latitude as number;
-    const lon = loc.longitude as number;
+    const lat = loc.latitude;
+    const lon = loc.longitude;
 
     const ratio = this.config.condition_mapping?.sunshine_lux_ratio;
     const method: LuxMethod = ratio != null && Number.isFinite(ratio)
@@ -818,45 +818,14 @@ export class MeasuredDataSource {
       return map;
     };
 
-    // history/history_during_period (HA 2022+) returns
-    // { [entity_id]: [ { s: '<state>', lu: <unix-seconds> }, … ] }.
-    let history: Record<string, Array<{ s?: unknown; lu?: unknown }>> = {};
-    try {
-      const hass = this.hass as HassLike;
-      const msg = {
-        type: 'history/history_during_period',
-        start_time: fetchStart.toISOString(),
-        end_time: end.toISOString(),
-        entity_ids: [luxId],
-        minimal_response: true,
-        no_attributes: true,
-        significant_changes_only: false,
-      };
-      // Same cross-card dedup as the stats call; this is the heaviest payload.
-      history = await dedupeRequest(
-        `history:${this.calendar.timeZone}:${JSON.stringify(msg)}`,
-        STATS_DEDUPE_TTL_MS,
-        () => hass.callWS<typeof history>(msg),
-      );
-    } catch (err) {
-      // An opportunistic enhancement: no error banner, cached days still serve.
-      console.debug('[weather-station-card] lux-history fetch failed', err);
-      return usable(this._luxMapFromCache(cachedDays, neededDays));
-    }
+    const samples = await this._luxSamples(luxId, fetchStart, end);
+    // An opportunistic enhancement: a failed fetch shows no error banner,
+    // cached days still serve.
+    if (!samples || samples.length < 2) return usable(this._luxMapFromCache(cachedDays, neededDays));
 
-    const samples: LuxSample[] = [];
-    for (const row of (history[luxId] || [])) {
-      const ts = typeof row.lu === 'number' ? row.lu * 1000 : NaN;
-      const lux = typeof row.s === 'string' ? parseFloat(row.s) : NaN;
-      if (Number.isFinite(ts) && Number.isFinite(lux) && lux >= 0) {
-        samples.push({ ts, lux: toCanonical('illuminance', lux, luxUnit) as number });
-      }
-    }
-    if (samples.length < 2) return usable(this._luxMapFromCache(cachedDays, neededDays));
-
-    const perDay = points
-      ? sunshineFromIlluminance(samples, points, lat, lon, this.calendar)
-      : sunshineFromLuxHistory(samples, lat, lon, this.calendar, (method as { threshold: number }).threshold);
+    const perDay = method.kind === 'ratio'
+      ? sunshineFromLuxHistory(samples, lat, lon, this.calendar, method.threshold)
+      : sunshineFromIlluminance(samples, points ?? [], lat, lon, this.calendar);
 
     const map = new Map<string, number>();
     if (cachedDays) {
@@ -883,6 +852,46 @@ export class MeasuredDataSource {
     }
     if (dirty) saveLuxDayCache(cacheParams, method, updated);
     return usable(map);
+  }
+
+  /** Lux samples of the illuminance sensor in [start, end), W/m² converted;
+   *  null when the history call fails. */
+  private async _luxSamples(luxId: string, start: Date, end: Date): Promise<LuxSample[] | null> {
+    const hass = this.hass as HassLike;
+    const luxUnit = this._luxUnit(luxId);
+    // history/history_during_period (HA 2022+) returns
+    // { [entity_id]: [ { s: '<state>', lu: <unix-seconds> }, … ] }.
+    let history: Record<string, Array<{ s?: unknown; lu?: unknown }>> = {};
+    try {
+      const msg = {
+        type: 'history/history_during_period',
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+        entity_ids: [luxId],
+        minimal_response: true,
+        no_attributes: true,
+        significant_changes_only: false,
+      };
+      // Same cross-card dedup as the stats call; this is the heaviest payload.
+      history = await dedupeRequest(
+        `history:${this.calendar.timeZone}:${JSON.stringify(msg)}`,
+        STATS_DEDUPE_TTL_MS,
+        () => hass.callWS<typeof history>(msg),
+      );
+    } catch (err) {
+      console.debug('[weather-station-card] lux-history fetch failed', err);
+      return null;
+    }
+
+    const samples: LuxSample[] = [];
+    for (const row of (history[luxId] || [])) {
+      const ts = typeof row.lu === 'number' ? row.lu * 1000 : NaN;
+      const lux = typeof row.s === 'string' ? parseFloat(row.s) : NaN;
+      if (Number.isFinite(ts) && Number.isFinite(lux) && lux >= 0) {
+        samples.push({ ts, lux: toCanonical('illuminance', lux, luxUnit) as number });
+      }
+    }
+    return samples;
   }
 
   /** The sensor's calibration curve (ADR-0036, step 3), from the 24 h
