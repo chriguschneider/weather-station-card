@@ -165,6 +165,37 @@ sun: +0.16° at 5.5° moves the lowest calibration bin by about 4 %; the
 per-day estimate on the fixtures does not change. The reference values
 in the fixture README are recomputed with it. Decided by: owner.
 
+## Amendment 2026-12-24 (#592): bright overcast days, stricter rules rejected
+
+A field check on the maintainer's station (Home Assistant, December
+2026) shows that bright overcast days read higher than the "1 to 2 h"
+named under Cons. On 17, 20, 21 and 22 December the card gave 3.14,
+1.74, 2.74 and 2.26 h. The PV reference has 0.50, 0.17, 0.33 and 0.00 h
+for those days, MeteoSwiss Bern/Zollikofen 0.00, 0.05, 0.12 and 0.00 h.
+So the overcount can reach about 3 h. A separate implementation of this
+ADR on the same raw samples matches the card within 0.03 h, so this is
+the limit of the method, not an implementation bug.
+
+Stricter rules were tested with a trailing 60-day calibration per day.
+"Year" is 265 days from 2026-04-03 to 2026-12-23, hourly means, against
+MeteoSwiss. "Cloudy" is the mean of 17, 20, 21 and 22 December from
+5-minute means (PV reference 0.25 h). 12 December uses the fixture
+samples (PV reference 6.73 h).
+
+| Rule | Year, mean daily error | Cloudy | Sunny 12 Dec |
+| --- | --- | --- | --- |
+| P90 calibration, DNI > 120 (this ADR) | 1.39 h | 2.02 h | 6.31 h |
+| P90, DNI > 140 | 1.32 h | 1.81 h | 6.11 h |
+| P90, DNI > 160 | 1.29 h | 1.54 h | 5.19 h |
+| P90, DNI > 200 | 1.27 h | 1.23 h | 4.47 h |
+| P95, DNI > 120 | 1.32 h | 1.56 h | 4.99 h |
+
+**Decision:** the calibration percentile (P90) and the 120 W/m²
+threshold stay. Every stricter rule removes real sunshine on clear
+winter days to remove some false sunshine on cloudy ones, and gains
+about 0.1 h per day over the year. The limit is stated in
+`docs/SUNSHINE.md`. Decided by: owner.
+
 ## Related
 
 - [ADR-0002](./0002-sunshine-duration-tier-policy.md) — tier policy; amended by this ADR

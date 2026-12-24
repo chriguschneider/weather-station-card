@@ -5,8 +5,11 @@ import { Calendar } from '../src/utils/time-zone.js';
 
 beforeEach(() => clearDedupeCaches());
 
+// These cases run the legacy fixed-ratio method, which needs no calibration
+// call; the beam method's cache is covered in sunshine-illuminance.test.js.
 describe('lux day cache: hit, miss, zone change, expiry', () => {
   const sensors = { illuminance: 'sensor.lux' };
+  const RATIO = { condition_mapping: { sunshine_lux_ratio: 0.6 } };
   const NOW = new Date('2026-10-26T15:00:00Z');
   let storage;
   let hass;
@@ -18,7 +21,7 @@ describe('lux day cache: hit, miss, zone change, expiry', () => {
     return { start: c.addDays(end, -(days + 1)), end };
   };
   const keyFor = (zone) => `wsc_lux_days_${zone}_sensor.lux`;
-  const run = async (c, days = 2, cfg = {}) => {
+  const run = async (c, days = 2, cfg = RATIO) => {
     clearDedupeCaches();
     const { start, end } = windowFor(c, days);
     const ds = new MeasuredDataSource(hass, { sensors, ...cfg }, c);
@@ -30,7 +33,7 @@ describe('lux day cache: hit, miss, zone change, expiry', () => {
     const { start } = windowFor(c, 2);
     const days = {};
     for (let d = c.startOfDay(start); d < c.startOfDay(Date.now()); d = c.addDays(d, 1)) days[c.dayKey(d)] = 5;
-    storage.set(keyFor(zone), JSON.stringify({ v: 2, threshold: 0.6, lat: 47, lon: 8, scale: 1, days, ...over }));
+    storage.set(keyFor(zone), JSON.stringify({ v: 3, method: 'ratio', threshold: 0.6, lat: 47, lon: 8, scale: 1, days, ...over }));
     return days;
   };
   const expectFullRefetch = async () => {
@@ -119,8 +122,8 @@ describe('lux day cache: hit, miss, zone change, expiry', () => {
     expect(storage.has(keyFor('America/New_York'))).toBe(true);
   });
 
-  it('expiry: a v1 payload is discarded', async () => {
-    seed('Europe/Zurich', { v: 1 });
+  it('expiry: a v2 payload (written before the method was recorded) is discarded', async () => {
+    seed('Europe/Zurich', { v: 2 });
     await expectFullRefetch();
   });
 
@@ -135,11 +138,9 @@ describe('lux day cache: hit, miss, zone change, expiry', () => {
     await expectFullRefetch();
   });
 
-  it('expiry: a payload without scale counts as scale 1 and stays valid', async () => {
-    const days = seed('Europe/Zurich');
-    seed('Europe/Zurich', { scale: undefined, days });
-    await run(mkCal('Europe/Zurich'));
-    expect(hass.callWS.mock.calls[0][0].start_time).toBe(mkCal('Europe/Zurich').startOfDay(Date.now()).toISOString());
+  it('expiry: an entry of the other method is discarded', async () => {
+    seed('Europe/Zurich', { method: 'beam', threshold: undefined });
+    await expectFullRefetch();
   });
 
   it('expiry: a moved location (lat or lon) is discarded', async () => {

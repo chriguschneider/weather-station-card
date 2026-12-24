@@ -60,8 +60,11 @@ other in five steps:
 
 It stays an estimate. On the station it was developed with, the mean
 daily error was 0.6 h in autumn and winter and 1.5 h in spring and
-summer. A bright overcast day can show up to an hour of sunshine that
-was not there.
+summer. Its weak spot is a bright, evenly overcast sky, which a light
+sensor can hardly tell from weak sun. Such a day can show one to three
+hours of sunshine that was not there. If you have a real sunshine
+sensor, set it as `sensors.sunshine_duration`; it always takes
+precedence.
 
 **When the sensor cannot be calibrated** (too few days of statistics, a
 sensor indoors or in the shade, an unknown unit), the card shows

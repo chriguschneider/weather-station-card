@@ -715,6 +715,9 @@ describe('MeasuredDataSource._buildForecast', () => {
   });
 });
 
+// The legacy fixed-ratio method (ADR-0002 B2), kept by sunshine_lux_ratio.
+const RATIO = { condition_mapping: { sunshine_lux_ratio: 0.6 } };
+
 describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
   // Köniz / Bern (lat 46.91°N, lon 7.42°E) — well above the equator,
   // so clearsky_lux at noon in summer is ≈ 100 000 lx.
@@ -740,7 +743,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
 
   it('returns null when sunshine_duration sensor is configured (Method C wins)', async () => {
     const sensors = { illuminance: 'sensor.lux', sunshine_duration: 'sensor.sun' };
-    const ds = new MeasuredDataSource(makeHass(async () => ({})), { sensors }, cal);
+    const ds = new MeasuredDataSource(makeHass(async () => ({})), { sensors, ...RATIO }, cal);
     const result = await ds._fetchLuxSunshine(sensors, new Date(0), new Date(1));
     expect(result).toBeNull();
   });
@@ -748,7 +751,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
   it('returns null when latitude / longitude are missing', async () => {
     const sensors = { illuminance: 'sensor.lux' };
     const hass = { config: {}, callWS: vi.fn() };
-    const ds = new MeasuredDataSource(hass, { sensors }, cal);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
     const result = await ds._fetchLuxSunshine(sensors, new Date(0), new Date(1));
     expect(result).toBeNull();
     expect(hass.callWS).not.toHaveBeenCalled();
@@ -757,7 +760,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
   it('returns null when the WS call rejects (recorder unavailable)', async () => {
     const sensors = { illuminance: 'sensor.lux' };
     const hass = makeHass(async () => { throw new Error('recorder offline'); });
-    const ds = new MeasuredDataSource(hass, { sensors }, cal);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
     const result = await ds._fetchLuxSunshine(sensors, new Date(0), new Date(1));
     expect(result).toBeNull();
   });
@@ -765,7 +768,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
   it('returns null when fewer than 2 valid samples come back', async () => {
     const sensors = { illuminance: 'sensor.lux' };
     const hass = makeHass(async () => ({ 'sensor.lux': [{ s: '50000', lu: summerNoonUTC() / 1000 }] }));
-    const ds = new MeasuredDataSource(hass, { sensors }, cal);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
     const result = await ds._fetchLuxSunshine(sensors, new Date(0), new Date(1));
     expect(result).toBeNull();
   });
@@ -784,7 +787,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
     hass.states = {
       'sensor.solar': { state: '650', attributes: { unit_of_measurement: 'W/m²' } },
     };
-    const ds = new MeasuredDataSource(hass, { sensors }, cal);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
     const result = await ds._fetchLuxSunshine(sensors, new Date(t0 - HOUR_MS), new Date(t0 + HOUR_MS));
     expect(result).not.toBeNull();
     const totalHours = Array.from(result.values()).reduce((s, h) => s + h, 0);
@@ -802,7 +805,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
     hass.states = {
       'sensor.solar': { state: '650', attributes: { device_class: 'irradiance' } },
     };
-    const ds = new MeasuredDataSource(hass, { sensors }, cal);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
     const result = await ds._fetchLuxSunshine(sensors, new Date(t0 - HOUR_MS), new Date(t0 + HOUR_MS));
     const totalHours = Array.from(result.values()).reduce((s, h) => s + h, 0);
     expect(totalHours).toBeGreaterThan(0.4);
@@ -812,7 +815,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
     const sensors = { illuminance: 'sensor.lux' };
     const hass = makeHass(async () => ({}));
     hass.states = { 'sensor.lux': { state: '5', attributes: { unit_of_measurement: 'klx' } } };
-    const ds = new MeasuredDataSource(hass, { sensors }, cal);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
     const result = await ds._fetchLuxSunshine(sensors, new Date(0), new Date(1));
     expect(result).toBeNull();
     expect(hass.callWS).not.toHaveBeenCalled();
@@ -828,7 +831,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
     // Plain lux sensor (no irradiance unit) — 650 lx stays 650 lx.
     const hass = makeHass(async () => ({ 'sensor.lux': samples }));
     hass.states = { 'sensor.lux': { state: '650', attributes: { unit_of_measurement: 'lx' } } };
-    const ds = new MeasuredDataSource(hass, { sensors }, cal);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
     const result = await ds._fetchLuxSunshine(sensors, new Date(t0 - HOUR_MS), new Date(t0 + HOUR_MS));
     const totalHours = result ? Array.from(result.values()).reduce((s, h) => s + h, 0) : 0;
     expect(totalHours).toBe(0);
@@ -843,7 +846,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
       samples.push({ s: '80000', lu: (t0 + i * 60 * 1000) / 1000 });
     }
     const hass = makeHass(async () => ({ 'sensor.lux': samples }));
-    const ds = new MeasuredDataSource(hass, { sensors }, cal);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
     const result = await ds._fetchLuxSunshine(sensors, new Date(t0 - HOUR_MS), new Date(t0 + HOUR_MS));
     expect(result).not.toBeNull();
     expect(result.size).toBeGreaterThanOrEqual(1);
@@ -861,9 +864,9 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
     }
     const hass = makeHass(async () => ({ 'sensor.lux': samples }));
 
-    const dsDefault = new MeasuredDataSource(hass, { sensors }, cal);
-    const r1 = await dsDefault._fetchLuxSunshine(sensors, new Date(t0 - HOUR_MS), new Date(t0 + HOUR_MS));
-    // Default threshold 0.6 — 0.5 ratio doesn't qualify; empty per-day map.
+    const dsRatio = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
+    const r1 = await dsRatio._fetchLuxSunshine(sensors, new Date(t0 - HOUR_MS), new Date(t0 + HOUR_MS));
+    // Threshold 0.6 — 0.5 ratio doesn't qualify; empty per-day map.
     expect(r1?.size ?? 0).toBe(0);
 
     const dsLower = new MeasuredDataSource(hass, {
@@ -886,7 +889,7 @@ describe('MeasuredDataSource._fetchLuxSunshine (#56 + #66)', () => {
       { s: '80000', lu: (t0 + 60 * 1000) / 1000 }, // valid
     ];
     const hass = makeHass(async () => ({ 'sensor.lux': samples }));
-    const ds = new MeasuredDataSource(hass, { sensors }, cal);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, cal);
     // Only 2 valid samples — gives one interval, may or may not bucket
     // a non-zero day depending on timing — but no throw.
     await expect(ds._fetchLuxSunshine(sensors, new Date(t0 - HOUR_MS), new Date(t0 + HOUR_MS))).resolves.not.toThrow();
@@ -941,7 +944,7 @@ describe('lux day cache with the browser east of the server zone (#352)', () => 
   it('caches the oldest completed day and stops refetching the window on the next poll', async () => {
     const { start, end } = dailyWindow(2);
     const oldestKey = ny.dayKey(start);
-    const ds = new MeasuredDataSource(hass, { sensors }, ny);
+    const ds = new MeasuredDataSource(hass, { sensors, ...RATIO }, ny);
 
     clearDedupeCaches();
     await ds._fetchLuxSunshine(sensors, start, end);
@@ -1219,7 +1222,9 @@ describe('MeasuredDataSource hourly mode', () => {
     await new MeasuredDataSource(hassDaily, { sensors, days: 3 }, cal)._fetchAggregates();
     clearDedupeCaches();
     await new MeasuredDataSource(hassHourly, { sensors, days: 3, forecast: { type: 'hourly' } }, cal)._fetchAggregates();
-    const stats = (h) => h.callWS.mock.calls.map(([m]) => m).filter((m) => m.type === 'recorder/statistics_during_period');
+    // The chart request; the illuminance calibration asks for 'mean' only.
+    const stats = (h) => h.callWS.mock.calls.map(([m]) => m)
+      .filter((m) => m.type === 'recorder/statistics_during_period' && m.types.includes('min'));
     expect(stats(hassDaily)).toHaveLength(1);
     expect(stats(hassDaily)[0].period).toBe('hour');
     expect(stats(hassDaily)[0]).toEqual(stats(hassHourly)[0]);
@@ -1231,7 +1236,8 @@ describe('MeasuredDataSource hourly mode', () => {
       new MeasuredDataSource(hass, { sensors, days: 3 }, cal)._fetchAggregates(),
       new MeasuredDataSource(hass, { sensors, days: 3, forecast: { type: 'hourly' } }, cal)._fetchAggregates(),
     ]);
-    const statsCalls = hass.callWS.mock.calls.filter(([m]) => m.type === 'recorder/statistics_during_period');
+    const statsCalls = hass.callWS.mock.calls
+      .filter(([m]) => m.type === 'recorder/statistics_during_period' && m.types.includes('min'));
     expect(statsCalls).toHaveLength(1);
   });
 

@@ -19,6 +19,13 @@ import {
 } from './forecast-utils.js';
 import { resolveLocation } from './location.js';
 import { sensorSunshineHours, sunshineFromLuxHistory, type LuxSample } from './sunshine-source.js';
+import {
+  calibrateIlluminance,
+  sunshineFromIlluminance,
+  type Calibration,
+  type CalibrationPoint,
+  type HourlyMean,
+} from './sunshine-beam.js';
 import { illuminanceUnit, stationUnits, unitOf, weatherEntityUnits, type UnitSystemLike, type WeatherUnits } from './sensor-readings.js';
 import { depthUnitId } from './display-units.js';
 import { deltaToCanonical, toCanonical, type Quantity } from './utils/units.js';
@@ -86,11 +93,14 @@ export interface DataSourceConfig {
     /** Opt-in Open-Meteo backfill of the past block (ADR-0015). Not read
      *  by the data sources; listed so config typing stays accurate. */
     openmeteo_history?: boolean;
+    /** `false` switches the sunshine estimate from illuminance off (ADR-0036). */
+    sunshine_from_illuminance?: boolean;
   } | null;
   sensors?: SensorMap;
   condition_mapping?: ConditionThresholdOverrides & {
-    /** A lux sample counts as sunshine when `measured_lux / clearsky_lux
-     *  ≥ this`. Default 0.6. */
+    /** Legacy (ADR-0036): when set, a lux sample counts as sunshine when
+     *  `measured_lux / clearsky_lux ≥ this` instead of the calibrated
+     *  beam estimate. */
     sunshine_lux_ratio?: number;
   };
   weather_entity?: string;
@@ -399,23 +409,39 @@ interface HourClassifyBag extends ClassifyInputs {
 
 // Per-day lux-sunshine cache: completed days never change, so once warm each
 // poll fetches only today's samples. Keyed by entity, zone and derivation
-// parameters, so a threshold, scale or location change invalidates it.
+// parameters, so a method, threshold, scale or location change invalidates it.
 
 const LUX_CACHE_PREFIX = 'wsc_lux_days_';
 // The key carries the time zone the days were cut in (ADR-0030).
-const LUX_CACHE_VERSION = 2;
+// v3: the entry records the method (ADR-0036); v2 days came from the
+// fixed ratio and read far too low under a low sun.
+const LUX_CACHE_VERSION = 3;
 const LUX_CACHE_MAX_DAYS = 120;
+
+/** How the station sunshine is derived from the illuminance sensor
+ *  (ADR-0036): the calibrated beam estimate, or the legacy fixed ratio. */
+export type LuxMethod = { kind: 'beam' } | { kind: 'ratio'; threshold: number };
 
 interface LuxDayCacheShape {
   v: number;
-  threshold: number;
+  method: 'beam' | 'ratio';
+  /** Only for `method: 'ratio'`. */
+  threshold?: number;
   lat: number;
   lon: number;
   /** Irradiance→lux multiplier the cached hours were derived with
-   *  (1 for plain lux sensors); a unit change invalidates the cache.
-   *  Missing → treated as 1. */
-  scale?: number;
+   *  (1 for plain lux sensors); a unit change invalidates the cache. */
+  scale: number;
   days: Record<string, number>;
+}
+
+/** Everything a cached value depends on besides the readings. */
+interface LuxCacheParams {
+  timeZone: string;
+  entityId: string;
+  lat: number;
+  lon: number;
+  scale: number;
 }
 
 const luxStorage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = safeLocalStorage;
@@ -439,60 +465,150 @@ function luxCacheKey(entityId: string, timeZone: string): string {
   return `${LUX_CACHE_PREFIX}${timeZone}_${entityId}`;
 }
 
-function loadLuxDayCache(
-  timeZone: string,
-  entityId: string,
-  threshold: number,
-  lat: number,
-  lon: number,
-  scale: number,
-): Record<string, number> | null {
+function sameMethod(parsed: Partial<LuxDayCacheShape>, method: LuxMethod): boolean {
+  if (parsed.method !== method.kind) return false;
+  return method.kind === 'beam' || parsed.threshold === method.threshold;
+}
+
+function loadLuxDayCache(p: LuxCacheParams, method: LuxMethod): Record<string, number> | null {
   const storage = luxStorage();
   if (!storage) return null;
   try {
-    const raw = storage.getItem(luxCacheKey(entityId, timeZone));
+    const raw = storage.getItem(luxCacheKey(p.entityId, p.timeZone));
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as LuxDayCacheShape | null;
+    const parsed = JSON.parse(raw) as Partial<LuxDayCacheShape> | null;
     if (parsed?.v !== LUX_CACHE_VERSION) return null;
     // Any derivation-parameter change makes the cached hours wrong.
-    if (parsed.threshold !== threshold) return null;
-    if ((parsed.scale ?? 1) !== scale) return null;
-    if (!nearCoord(parsed.lat, lat) || !nearCoord(parsed.lon, lon)) return null;
+    if (!sameMethod(parsed, method)) return null;
+    if (parsed.scale !== p.scale) return null;
+    if (!nearCoord(parsed.lat, p.lat) || !nearCoord(parsed.lon, p.lon)) return null;
     return validLuxDays(parsed.days);
   } catch {
     return null;
   }
 }
 
-function saveLuxDayCache(
-  timeZone: string,
-  entityId: string,
-  threshold: number,
-  lat: number,
-  lon: number,
-  scale: number,
-  days: Record<string, number>,
-): void {
+function saveLuxDayCache(p: LuxCacheParams, method: LuxMethod, days: Record<string, number>): void {
   const storage = luxStorage();
   if (!storage) return;
   // Prune oldest entries — YYYY-MM-DD keys sort chronologically.
   const keys = Object.keys(days).sort((a, b) => a.localeCompare(b));
   for (let i = 0; i < keys.length - LUX_CACHE_MAX_DAYS; i++) delete days[keys[i]];
+  const entry: LuxDayCacheShape = {
+    v: LUX_CACHE_VERSION,
+    method: method.kind,
+    ...(method.kind === 'ratio' ? { threshold: method.threshold } : {}),
+    lat: p.lat,
+    lon: p.lon,
+    scale: p.scale,
+    days,
+  };
   try {
-    storage.setItem(
-      luxCacheKey(entityId, timeZone),
-      JSON.stringify({ v: LUX_CACHE_VERSION, threshold, lat, lon, scale, days } satisfies LuxDayCacheShape),
-    );
+    storage.setItem(luxCacheKey(p.entityId, p.timeZone), JSON.stringify(entry));
     // Drop the legacy slot keyed by entity alone so it does not linger.
-    storage.removeItem(`${LUX_CACHE_PREFIX}${entityId}`);
+    storage.removeItem(`${LUX_CACHE_PREFIX}${p.entityId}`);
   } catch {
     // Quota / private mode — best-effort.
   }
 }
 
+// Sensor calibration (ADR-0036, step 3): 60 days of hourly means, so it is
+// fetched at most once a day per sensor and shared across cards.
+const CALIBRATION_CACHE_PREFIX = 'wsc_lux_cal_';
+const CALIBRATION_CACHE_VERSION = 1;
+const CALIBRATION_TTL_MS = 24 * HOUR_MS;
+const CALIBRATION_WINDOW_MS = 60 * 24 * HOUR_MS;
+
+interface CalibrationCacheShape {
+  v: number;
+  at: number;
+  lat: number;
+  lon: number;
+  scale: number;
+  cal: Calibration;
+}
+
+function calibrationCacheKey(entityId: string, timeZone: string): string {
+  return `${CALIBRATION_CACHE_PREFIX}${timeZone}_${entityId}`;
+}
+
+function validCalibration(cal: unknown): Calibration | null {
+  if (!cal || typeof cal !== 'object') return null;
+  const c = cal as { ok?: unknown; points?: unknown; reason?: unknown };
+  if (c.ok === false) {
+    return c.reason === 'not-enough-data' || c.reason === 'implausible'
+      ? { ok: false, reason: c.reason }
+      : null;
+  }
+  if (c.ok !== true || !Array.isArray(c.points) || c.points.length === 0) return null;
+  const points: CalibrationPoint[] = [];
+  for (const pt of c.points as Array<Partial<CalibrationPoint> | null>) {
+    if (!pt || !finite(pt.elevation) || !finite(pt.luxPerWm2) || pt.luxPerWm2 <= 0) return null;
+    points.push({ elevation: pt.elevation, luxPerWm2: pt.luxPerWm2 });
+  }
+  return { ok: true, points };
+}
+
+function loadCalibration(p: LuxCacheParams, now: number): Calibration | null {
+  const storage = luxStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(calibrationCacheKey(p.entityId, p.timeZone));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CalibrationCacheShape> | null;
+    if (parsed?.v !== CALIBRATION_CACHE_VERSION) return null;
+    if (!finite(parsed.at) || now - parsed.at >= CALIBRATION_TTL_MS || parsed.at > now) return null;
+    if (parsed.scale !== p.scale) return null;
+    if (!nearCoord(parsed.lat, p.lat) || !nearCoord(parsed.lon, p.lon)) return null;
+    return validCalibration(parsed.cal);
+  } catch {
+    return null;
+  }
+}
+
+function saveCalibration(p: LuxCacheParams, now: number, cal: Calibration): void {
+  const storage = luxStorage();
+  if (!storage) return;
+  const entry: CalibrationCacheShape = {
+    v: CALIBRATION_CACHE_VERSION, at: now, lat: p.lat, lon: p.lon, scale: p.scale, cal,
+  };
+  try {
+    storage.setItem(calibrationCacheKey(p.entityId, p.timeZone), JSON.stringify(entry));
+  } catch {
+    // Quota / private mode — best-effort.
+  }
+}
+
+/** Hourly means in lux from a `statistics_during_period` series. The
+ *  recorder sends `start` as epoch ms; older versions sent an ISO string. */
+function hourlyMeansInLux(series: ReadonlyArray<StatBucket> | undefined, scale: number): HourlyMean[] {
+  const out: HourlyMean[] = [];
+  for (const b of series ?? []) {
+    const raw: unknown = b?.start;
+    const start = typeof raw === 'number' ? raw : new Date(String(raw)).getTime();
+    if (Number.isFinite(start) && finite(b.mean)) out.push({ start, mean: b.mean * scale });
+  }
+  return out;
+}
+
+/** Why the illuminance estimate cannot be used (ADR-0036, step 5). */
+export type IlluminanceSunshineReason = 'not-enough-data' | 'implausible' | 'unknown-unit' | 'no-history';
+
+/** State of the station sunshine derived from the illuminance sensor,
+ *  for the info popup. Null when no illuminance sensor is set or a
+ *  `sunshine_duration` sensor takes precedence. */
+export interface IlluminanceSunshineState {
+  method: 'beam' | 'ratio' | 'off';
+  usable: boolean;
+  reason?: IlluminanceSunshineReason;
+  points?: CalibrationPoint[];
+}
+
 export class MeasuredDataSource {
   hass: HassLike | null;
   config: DataSourceConfig;
+  /** Set by each daily fetch; read by the info popup (ADR-0036). */
+  illuminanceSunshine: IlluminanceSunshineState | null = null;
 
   private _timer: ReturnType<typeof setInterval> | null = null;
   private _listener: DataSourceListener | null = null;
@@ -637,24 +753,51 @@ export class MeasuredDataSource {
   }
 
   /** Per-day sunshine-hours map derived from the illuminance sensor's
-   *  history. Null when inapplicable (no illuminance sensor, a recorder
-   *  sunshine sensor takes precedence, or the WS call fails). */
+   *  history (ADR-0036). Null when inapplicable (no illuminance sensor, a
+   *  recorder sunshine sensor takes precedence, switched off) or unusable
+   *  (no calibration, unknown unit, no history); `illuminanceSunshine`
+   *  says which. */
   private async _fetchLuxSunshine(
     sensors: SensorMap,
     start: Date,
     end: Date,
   ): Promise<Map<string, number> | null> {
+    this.illuminanceSunshine = null;
     if (!this.hass) return null;
     const luxId = sensors.illuminance;
     if (!luxId || sensors.sunshine_duration) return null;
+    if (this.config.forecast?.sunshine_from_illuminance === false) {
+      this.illuminanceSunshine = { method: 'off', usable: false };
+      return null;
+    }
     const loc = resolveLocation(this.config, this.hass);
     if (!loc) return null;
-    const { latitude: lat, longitude: lon } = loc;
+    const lat = loc.latitude;
+    const lon = loc.longitude;
 
-    const cm = this.config.condition_mapping ?? {};
-    const threshold = (cm.sunshine_lux_ratio != null && Number.isFinite(cm.sunshine_lux_ratio))
-      ? Number(cm.sunshine_lux_ratio)
-      : 0.6;
+    const ratio = this.config.condition_mapping?.sunshine_lux_ratio;
+    const method: LuxMethod = ratio != null && Number.isFinite(ratio)
+      ? { kind: 'ratio', threshold: Number(ratio) }
+      : { kind: 'beam' };
+    const unusable = (reason: IlluminanceSunshineReason): null => {
+      this.illuminanceSunshine = { method: method.kind, usable: false, reason };
+      return null;
+    };
+
+    // W/m² sensors convert to lux first (scale 1 for plain lux sensors).
+    // An unknown unit is never read as lux (ADR-0035, point 5).
+    const luxUnit = this._luxUnit(luxId);
+    const luxScale = toCanonical('illuminance', 1, luxUnit);
+    if (luxScale === null) return unusable('unknown-unit');
+    const cacheParams: LuxCacheParams = { timeZone: this.calendar.timeZone, entityId: luxId, lat, lon, scale: luxScale };
+
+    let points: CalibrationPoint[] | null = null;
+    if (method.kind === 'beam') {
+      const cal = await this._calibration(cacheParams);
+      if (!cal) return unusable('no-history');
+      if (!cal.ok) return unusable(cal.reason);
+      points = cal.points;
+    }
 
     // `neededDays`: the completed local days inside the window, served from
     // the per-day cache when present.
@@ -664,55 +807,25 @@ export class MeasuredDataSource {
     for (let d = this.calendar.startOfDay(start); d.getTime() < todayMs; d = this.calendar.addDays(d, 1)) {
       neededDays.push(this.calendar.dayKey(d));
     }
-    // W/m² sensors convert to lux first (scale 1 for plain lux sensors).
-    // An unknown unit is never read as lux (ADR-0035, point 5): no
-    // derivation, so the configured station source yields 0 h.
-    const luxUnit = this._luxUnit(luxId);
-    const luxScale = toCanonical('illuminance', 1, luxUnit);
-    if (luxScale === null) return null;
-    const cachedDays = loadLuxDayCache(this.calendar.timeZone, luxId, threshold, lat as number, lon as number, luxScale);
+    const cachedDays = loadLuxDayCache(cacheParams, method);
     const missingDays = cachedDays
       ? neededDays.filter((k) => cachedDays[k] === undefined)
       : neededDays;
     const fetchStart = missingDays.length === 0 ? today : start;
+    const usable = (map: Map<string, number> | null): Map<string, number> | null => {
+      if (!map) return unusable('no-history');
+      this.illuminanceSunshine = { method: method.kind, usable: true, ...(points ? { points } : {}) };
+      return map;
+    };
 
-    // history/history_during_period (HA 2022+) returns
-    // { [entity_id]: [ { s: '<state>', lu: <unix-seconds> }, … ] }.
-    let history: Record<string, Array<{ s?: unknown; lu?: unknown }>> = {};
-    try {
-      const hass = this.hass as HassLike;
-      const msg = {
-        type: 'history/history_during_period',
-        start_time: fetchStart.toISOString(),
-        end_time: end.toISOString(),
-        entity_ids: [luxId],
-        minimal_response: true,
-        no_attributes: true,
-        significant_changes_only: false,
-      };
-      // Same cross-card dedup as the stats call; this is the heaviest payload.
-      history = await dedupeRequest(
-        `history:${this.calendar.timeZone}:${JSON.stringify(msg)}`,
-        STATS_DEDUPE_TTL_MS,
-        () => hass.callWS<typeof history>(msg),
-      );
-    } catch (err) {
-      // An opportunistic enhancement: no error banner, cached days still serve.
-      console.debug('[weather-station-card] lux-history fetch failed', err);
-      return this._luxMapFromCache(cachedDays, neededDays);
-    }
+    const samples = await this._luxSamples(luxId, fetchStart, end);
+    // An opportunistic enhancement: a failed fetch shows no error banner,
+    // cached days still serve.
+    if (!samples || samples.length < 2) return usable(this._luxMapFromCache(cachedDays, neededDays));
 
-    const samples: LuxSample[] = [];
-    for (const row of (history[luxId] || [])) {
-      const ts = typeof row.lu === 'number' ? row.lu * 1000 : NaN;
-      const lux = typeof row.s === 'string' ? parseFloat(row.s) : NaN;
-      if (Number.isFinite(ts) && Number.isFinite(lux) && lux >= 0) {
-        samples.push({ ts, lux: toCanonical('illuminance', lux, luxUnit) as number });
-      }
-    }
-    if (samples.length < 2) return this._luxMapFromCache(cachedDays, neededDays);
-
-    const perDay = sunshineFromLuxHistory(samples, lat as number, lon as number, this.calendar, threshold);
+    const perDay = method.kind === 'ratio'
+      ? sunshineFromLuxHistory(samples, lat, lon, this.calendar, method.threshold)
+      : sunshineFromIlluminance(samples, points ?? [], lat, lon, this.calendar);
 
     const map = new Map<string, number>();
     if (cachedDays) {
@@ -737,8 +850,76 @@ export class MeasuredDataSource {
       const v = map.get(k) ?? 0;
       if (updated[k] !== v) { updated[k] = v; dirty = true; }
     }
-    if (dirty) saveLuxDayCache(this.calendar.timeZone, luxId, threshold, lat as number, lon as number, luxScale, updated);
-    return map;
+    if (dirty) saveLuxDayCache(cacheParams, method, updated);
+    return usable(map);
+  }
+
+  /** Lux samples of the illuminance sensor in [start, end), W/m² converted;
+   *  null when the history call fails. */
+  private async _luxSamples(luxId: string, start: Date, end: Date): Promise<LuxSample[] | null> {
+    const hass = this.hass as HassLike;
+    const luxUnit = this._luxUnit(luxId);
+    // history/history_during_period (HA 2022+) returns
+    // { [entity_id]: [ { s: '<state>', lu: <unix-seconds> }, … ] }.
+    let history: Record<string, Array<{ s?: unknown; lu?: unknown }>> = {};
+    try {
+      const msg = {
+        type: 'history/history_during_period',
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+        entity_ids: [luxId],
+        minimal_response: true,
+        no_attributes: true,
+        significant_changes_only: false,
+      };
+      // Same cross-card dedup as the stats call; this is the heaviest payload.
+      history = await dedupeRequest(
+        `history:${this.calendar.timeZone}:${JSON.stringify(msg)}`,
+        STATS_DEDUPE_TTL_MS,
+        () => hass.callWS<typeof history>(msg),
+      );
+    } catch (err) {
+      console.debug('[weather-station-card] lux-history fetch failed', err);
+      return null;
+    }
+
+    const samples: LuxSample[] = [];
+    for (const row of (history[luxId] || [])) {
+      const ts = typeof row.lu === 'number' ? row.lu * 1000 : NaN;
+      const lux = typeof row.s === 'string' ? parseFloat(row.s) : NaN;
+      if (Number.isFinite(ts) && Number.isFinite(lux) && lux >= 0) {
+        samples.push({ ts, lux: toCanonical('illuminance', lux, luxUnit) as number });
+      }
+    }
+    return samples;
+  }
+
+  /** The sensor's calibration curve (ADR-0036, step 3), from the 24 h
+   *  cache or one statistics call over the 60 days before the current
+   *  hour. Null when the call fails; that result is not cached. */
+  private async _calibration(p: LuxCacheParams): Promise<Calibration | null> {
+    const now = Date.now();
+    const cached = loadCalibration(p, now);
+    if (cached) return cached;
+    // Hour-aligned window: sibling cards build the same request and share it.
+    const end = this.calendar.startOfHour(now).getTime();
+    let stats: StatsResponse;
+    try {
+      stats = await this._callStatsDeduped({
+        type: 'recorder/statistics_during_period',
+        start_time: new Date(end - CALIBRATION_WINDOW_MS).toISOString(),
+        end_time: new Date(end).toISOString(),
+        statistic_ids: [p.entityId],
+        period: 'hour',
+        types: ['mean'],
+      });
+    } catch (err) {
+      console.debug('[weather-station-card] illuminance calibration fetch failed', err);
+      return null;
+    }
+    const cal = calibrateIlluminance(hourlyMeansInLux(stats?.[p.entityId], p.scale), p.lat, p.lon, end);
+    saveCalibration(p, now, cal);
+    return cal;
   }
 
   /** Cache-only fallback when the history fetch failed or returned too
@@ -780,6 +961,9 @@ export class MeasuredDataSource {
 
     const units = this._stationUnits(sensors);
     const luxUnit = this._luxUnit(sensors.illuminance);
+    // The legacy ratio keeps its earlier behaviour: 0 h even without a map.
+    const luxAuthoritative = !!sensors.illuminance
+      && (luxByDate !== null || this.illuminanceSunshine?.method === 'ratio');
     const precipUnit = depthUnitId(units.precipitation);
     const sunshineUnit = sensors.sunshine_duration
       ? unitOf(this.hass?.states?.[sensors.sunshine_duration])
@@ -882,7 +1066,9 @@ export class MeasuredDataSource {
       // no value for is 0 h measured, not "no data". Null would let
       // attachSunshine's Open-Meteo overlay put a forecast into the station
       // column (e.g. an overcast day the lux derivation emits no entry for).
-      if (sunshineRaw == null && (sensors.sunshine_duration || sensors.illuminance)) {
+      // An illuminance estimate that could not be made (null map) is no
+      // source: Open-Meteo fills its columns (ADR-0036, step 5).
+      if (sunshineRaw == null && (sensors.sunshine_duration || luxAuthoritative)) {
         sunshineRaw = 0;
       }
 

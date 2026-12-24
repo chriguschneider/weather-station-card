@@ -48,7 +48,12 @@ export function createHassMock(fixture = {}) {
       if (msg.type === 'recorder/statistics_during_period') {
         const period = msg.period;
         const ids = msg.statistic_ids || [];
-        const source = period === 'hour' ? fixture.recorderHourly : fixture.recorderDaily;
+        // The illuminance calibration asks for ~60 hourly days; the
+        // hourly charts ask for far less and keep reading recorderHourly.
+        const spanMs = new Date(msg.end_time).getTime() - new Date(msg.start_time).getTime();
+        const source = period === 'hour'
+          ? (spanMs > 30 * 24 * 3600 * 1000 && fixture.luxCalibration) || fixture.recorderHourly
+          : fixture.recorderDaily;
         const out = {};
         for (const id of ids) {
           out[id] = (source && source[id]) || [];

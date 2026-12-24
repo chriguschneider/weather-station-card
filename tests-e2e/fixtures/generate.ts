@@ -17,6 +17,7 @@ import type {
   HassState,
   RecorderStatBucket,
 } from '../hass-mock.types.js';
+import { haurwitzGhi, solarElevationDeg } from '../../src/sunshine-beam.js';
 
 export const SENSORS = {
   temperature: 'sensor.test_temperature',
@@ -350,10 +351,35 @@ function buildHourlyForecast(hours: number, opts: { withTemplow?: boolean } = {}
   });
 }
 
+/** 60 days of hourly `mean` illuminance for the beam estimate's
+ *  calibration (`recorder/statistics_during_period`, period 'hour').
+ *  Each hour is a fixed gain times the clear-sky GHI at the hour's
+ *  mid-point, dimmed on some days, so the 90th percentile per
+ *  elevation bin recovers the gain. Without a usable calibration the
+ *  card hands the daily station columns to the Open-Meteo overlay
+ *  instead of the lux history below (ADR-0036, step 5).
+ *  Kept apart from `recorderHourly`: the hourly charts read that one. */
+export const LUX_CALIBRATION_GAIN = 100;
+export const LUX_CALIBRATION_LAT = 46.91;
+export const LUX_CALIBRATION_LON = 7.42;
+function buildLuxCalibration(): Record<string, RecorderStatBucket[]> {
+  // The card calibrates up to the full hour of the harness's mock-now (13:30).
+  const end = todayAnchor().getTime() + 13 * HOUR_MS;
+  const dimming = [1, 1, 0.6, 1, 0.3, 1, 1];
+  const rows: RecorderStatBucket[] = [];
+  for (let t = end - 60 * DAY_MS; t < end; t += HOUR_MS) {
+    const elevation = solarElevationDeg(new Date(t + HOUR_MS / 2), LUX_CALIBRATION_LAT, LUX_CALIBRATION_LON);
+    const dayIdx = Math.floor((t - (end - 60 * DAY_MS)) / DAY_MS);
+    const ghi = haurwitzGhi(elevation);
+    const mean = ghi > 0 ? Math.round(ghi * LUX_CALIBRATION_GAIN * dimming[dayIdx % dimming.length]) : 0;
+    // The recorder sends `start` as epoch ms.
+    rows.push({ start: t as unknown as string, mean });
+  }
+  return { [SENSORS.illuminance]: rows };
+}
+
 /** Hourly illuminance history for the B2 lux-sunshine derivation
- *  (`history/history_during_period`). Without this the daily station
- *  columns fall to the "configured lux source is authoritative → 0 h"
- *  rule and render no sunshine bars at all.
+ *  (`history/history_during_period`).
  *
  *  Per fixture day a fixed number of SUNNY hours (well above any
  *  clear-sky threshold at 120 k lx) sits centred around noon; the
@@ -471,6 +497,7 @@ export function buildFullFixture(opts: FullFixtureOpts = {}): FixtureBag {
     forecastDaily: buildDailyForecast(days),
     forecastHourly: buildHourlyForecast(forecastHours, { withTemplow: opts.forecastWithTemplow }),
     luxHistory: buildLuxHistory(days),
+    luxCalibration: buildLuxCalibration(),
   };
 }
 
