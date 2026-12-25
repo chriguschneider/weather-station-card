@@ -34,6 +34,14 @@ a concrete cause:
   Home Assistant's. Check `unit_of_measurement` on the sensor if it is
   not the unit you expect.
 
+## Sunshine hours look wrong, or the info button shows a warning
+
+Open the info popup (ⓘ) and read its sunshine line: it names the sensor
+the measured hours come from, or why Open-Meteo stepped in, and shows
+both totals when the estimate from your illuminance sensor is far from
+Open-Meteo's. What each text means and what to check is in
+[How the sunshine bar works](SUNSHINE.md#when-the-hours-look-wrong).
+
 ## Today's column is doubled — is that a bug?
 
 No — when both `show_station: true` and `show_forecast: true`, today

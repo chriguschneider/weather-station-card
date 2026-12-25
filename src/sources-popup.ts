@@ -54,6 +54,7 @@ const STYLES = `
   .wsc-src-label { font-weight: 500; }
   .wsc-src-meta { color: var(--secondary-text-color, #727272); }
   .wsc-src-problem .wsc-src-meta { color: var(--warning-color, #ff9800); }
+  .wsc-src-legend.wsc-src-problem { color: var(--warning-color, #ff9800); }
   .wsc-src-line:focus-visible {
     outline: 2px solid var(--primary-color, #03a9f4);
     outline-offset: 2px;
@@ -134,7 +135,7 @@ export class SourcesPopup {
       body.push(el('div', 'wsc-src-section', strings.chartTitle));
       const list = el('ul', 'wsc-src-list');
       for (const item of opts.legend) {
-        const li = el('li', 'wsc-src-line wsc-src-legend');
+        const li = el('li', item.problem ? 'wsc-src-line wsc-src-legend wsc-src-problem' : 'wsc-src-line wsc-src-legend');
         if (item.title) li.title = item.title;
         li.append(swatch(item), el('span', '', item.text));
         list.append(li);

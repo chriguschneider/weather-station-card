@@ -6,9 +6,11 @@ import { attrEntity, type LivePanelCtx } from '../live-panel/context.js';
 import { sourceValueText } from '../live-panel/source-values.js';
 import { isSensorProblem, labelText, sensorDownId, sourceLabel, type LiveSource, type SourceLabels } from '../live-source.js';
 import { resolveAttributesLayout, type AttributeToken } from '../attributes-layout.js';
-import { buildChartLegend, type LegendItem, type SunshineParts } from '../chart-legend.js';
+import { buildChartLegend, type LegendItem, type SunshineParts, type SunshineSourceInfo } from '../chart-legend.js';
 import type { SourceLine } from '../sources-popup.js';
-import { getDateTimeFormat } from '../utils/intl-cache.js';
+import type { IlluminanceSunshineState } from '../data-source.js';
+import type { SunshineCheck } from '../sunshine-check.js';
+import { getDateTimeFormat, getNumberFormat } from '../utils/intl-cache.js';
 
 // Attribute-row token → live-source keys it displays. Zero-degree and
 // next-rain rows carry forecast / radar data from a sensor, so neither
@@ -52,8 +54,10 @@ export function sourcesAlert(
   cfg: Record<string, unknown> | null | undefined,
   liveSources: Readonly<Record<string, LiveSource | undefined>>,
   overdueIds: ReadonlySet<string>,
+  sunshineSource: SunshineSourceInfo | null = null,
 ): boolean {
-  return sourceLiveKeys(cfg).some((k) => isSensorProblem(liveSources[k], overdueIds));
+  return sunshineSource?.problem === true
+    || sourceLiveKeys(cfg).some((k) => isSensorProblem(liveSources[k], overdueIds));
 }
 
 /** Popup line label: the editor's sensor-field names double as the
@@ -173,6 +177,63 @@ function nextRainLine(ctx: SourceLinesCtx): SourceLine | null {
   };
 }
 
+export interface SunshineSourceInputs {
+  config: {
+    show_station?: unknown;
+    sensors?: { illuminance?: string; sunshine_duration?: string } | null;
+    forecast?: { type?: string; show_sunshine?: unknown } | null;
+  };
+  /** Illuminance estimate state of the daily fetch (ADR-0036). */
+  state: IlluminanceSunshineState | null;
+  /** Cross-check of the estimate with Open-Meteo; null when not run. */
+  check: SunshineCheck | null;
+  str: (key: string) => string;
+  entityName: (entityId: string) => string;
+  language: string;
+  stationLabel: string;
+}
+
+/** Where the measured sunshine of the daily view comes from, worded for
+ *  the popup (ADR-0036, step 7). Null when the bar is off, not in the
+ *  daily view, or nothing is known beyond the generic source text. */
+export function sunshineSourceInfo(inputs: SunshineSourceInputs): SunshineSourceInfo | null {
+  const { config, state, check, str } = inputs;
+  const fc = config.forecast || {};
+  if (fc.show_sunshine !== true || (fc.type || 'daily') !== 'daily' || config.show_station === false) return null;
+  const sensors = config.sensors || {};
+  if (sensors.sunshine_duration) {
+    const id = sensors.sunshine_duration;
+    return { text: `${inputs.stationLabel} · ${inputs.entityName(id)}`, entityId: id, problem: false };
+  }
+  const id = sensors.illuminance;
+  if (!id || !state || state.method === 'off') return null;
+  const name = inputs.entityName(id);
+  if (!state.usable) {
+    if (!state.reason) return null;
+    const why = str(`sunshine_reason_${state.reason.replace(/-/g, '_')}`);
+    return {
+      text: `Open-Meteo · ${str('sunshine_illuminance_unusable').replace('{entity}', name).replace('{reason}', why)}`,
+      entityId: id,
+      fallback: true,
+      problem: true,
+    };
+  }
+  const info: SunshineSourceInfo = {
+    text: `${inputs.stationLabel} · ${str('sunshine_estimated_illuminance')} · ${name}`,
+    entityId: id,
+    problem: false,
+  };
+  if (check && (check.verdict === 'low' || check.verdict === 'high')) {
+    const fmt = getNumberFormat(inputs.language, { maximumFractionDigits: 1 });
+    info.note = str('sunshine_check_note')
+      .replace('{days}', String(check.days))
+      .replace('{estimate}', fmt.format(check.estimateHours))
+      .replace('{openMeteo}', fmt.format(check.openMeteoHours));
+    info.problem = true;
+  }
+  return info;
+}
+
 export interface SourceLegendInputs {
   config: {
     show_station?: unknown;
@@ -189,6 +250,7 @@ export interface SourceLegendInputs {
   resolve: () => {
     pastFromOpenMeteo: boolean;
     sunshineParts: SunshineParts;
+    sunshineSource?: SunshineSourceInfo | null;
     colors: { high: string; low: string; precip: string; sunshine: string };
   };
   str: (key: string) => string;
@@ -202,13 +264,14 @@ export function sourceLegend(inputs: SourceLegendInputs): LegendItem[] {
   if (!showStation && !showForecast) return [];
   const fc = config.forecast || {};
   const labels = config.source_labels || {};
-  const { pastFromOpenMeteo, sunshineParts, colors } = inputs.resolve();
+  const { pastFromOpenMeteo, sunshineParts, sunshineSource, colors } = inputs.resolve();
   return buildChartLegend({
     showStation,
     showForecast,
     pastFromOpenMeteo,
     showSunshine: fc.show_sunshine === true,
     sunshineParts,
+    sunshineSource,
     showTempLow: (fc.type || 'daily') === 'daily',
     colors,
     text: {

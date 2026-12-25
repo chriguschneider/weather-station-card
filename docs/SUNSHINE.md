@@ -6,9 +6,9 @@ from and what to check when they look wrong. The measurements and
 formulas behind the estimate are in
 [ADR-0036](adr/0036-sunshine-from-illuminance-calibrated-beam.md).
 
-> The estimate from illuminance described here applies to versions after
-> 3.2.0-beta.3. Earlier versions compare each reading with a fixed share
-> of a clear-sky value and count far too little under a low sun.
+> The estimate from illuminance described here ships in version 3.2.
+> Earlier versions compare each reading with a fixed share of a
+> clear-sky value and count far too little under a low sun.
 
 ## Two parts
 
@@ -67,14 +67,21 @@ sensor, set it as `sensors.sunshine_duration`; it always takes
 precedence.
 
 **When the sensor cannot be calibrated** (too few days of statistics, a
-sensor indoors or in the shade, an unknown unit), the card shows
-Open-Meteo for the measured part and the info popup says why.
+sensor indoors or in the shade, an unknown unit, no history), the card
+shows Open-Meteo for the measured part. The info popup says so as
+`Open-Meteo · <sensor name> cannot be used: <reason>` with one of "not
+enough statistics yet", "its readings do not look like outdoor light",
+"unknown unit" or "no history available", and the info button turns
+into a warning.
 
-**Cross-check.** The card compares its estimate of the last 14 days with
-Open-Meteo. When the estimate is below 0.4 times or above 2 times the
-Open-Meteo total, the info popup shows both totals and the info button
+**Cross-check.** The card compares its estimate with Open-Meteo over the
+completed days of the last 14 that both have (at least 7 days and 10 h
+of Open-Meteo sunshine). When the estimate is below 0.4 times or above 2
+times the Open-Meteo total, the info popup adds `last N days: X h
+estimated, Y h Open-Meteo`, the line takes the warning colour and the info button
 turns into a warning. The chart keeps the estimate: a station sees local
-fog that a weather model misses.
+fog that a weather model misses. The cross-check does not run with
+`condition_mapping.sunshine_lux_ratio` set.
 
 ## Switches
 
@@ -90,9 +97,11 @@ note is in [Sensors](SENSORS.md#sunshine-duration).
 
 ## When the hours look wrong
 
-1. Open the info popup (ⓘ). Its sunshine line names the source: the
-   sunshine sensor, "estimated from illuminance" with the sensor's name,
-   or Open-Meteo with the reason.
+1. Open the info popup (ⓘ). Its sunshine line names the source:
+   `Station · <sensor name>` for a sunshine sensor, `Station · estimated
+   from illuminance · <sensor name>` for the estimate, or `Open-Meteo ·
+   <sensor name> cannot be used: <reason>`. Hover the line to see the
+   entity id. A warning here is explained under Cross-check above.
 2. A new card picks an illuminance sensor on its own. Check in the
    editor under Sensors → Illuminance that it is the outdoor sensor of
    your station, not one inside the house.
