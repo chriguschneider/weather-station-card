@@ -817,9 +817,9 @@ export class MeasuredDataSource {
       ? neededDays.filter((k) => cachedDays[k] === undefined)
       : neededDays;
     const fetchStart = missingDays.length === 0 ? today : start;
-    const usable = (map: Map<string, number> | null, days?: Record<string, number> | null): Map<string, number> | null => {
+    const usable = (map: Map<string, number> | null, days: Record<string, number>): Map<string, number> | null => {
       if (!map) return unusable('no-history');
-      this.illuminanceDays = { ...(days ?? Object.fromEntries(map)) };
+      this.illuminanceDays = { ...days };
       this.illuminanceSunshine = { method: method.kind, usable: true, ...(points ? { points } : {}) };
       return map;
     };

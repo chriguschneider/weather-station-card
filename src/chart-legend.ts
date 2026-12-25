@@ -112,7 +112,8 @@ function sunshineEntry(input: ChartLegendInput): LegendItem {
   const { colors, text } = input;
   const { station, forecast } = input.sunshineParts;
   const source = input.sunshineSource;
-  const measured = station ? (source ? source.text : measuredSunshineSource(station, text)) : null;
+  let measured: string | null = null;
+  if (station) measured = source ? source.text : measuredSunshineSource(station, text);
   let detail = sunshineDetail(
     measured,
     forecast ? forecastSunshineSource(forecast, text) : null,

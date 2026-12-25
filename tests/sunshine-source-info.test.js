@@ -127,6 +127,35 @@ describe('legend sunshine line', () => {
     expect(item.title).toBe('sensor.lux\nOM fills in');
   });
 
+  it('leaves out the tooltip and note when the info has neither', () => {
+    const item = buildChartLegend({
+      ...base,
+      sunshineParts: { station: 'sensor', forecast: null },
+      sunshineSource: { text: 'Station · sensor.sun', problem: false },
+    }).find((i) => i.text.startsWith('Sunshine'));
+    expect(item).toEqual({ swatch: 'bar', colors: ['gold'], text: 'Sunshine: Station · sensor.sun' });
+  });
+
+  it('credits Open-Meteo for a fallback without a forecast part', () => {
+    const item = buildChartLegend({
+      ...base,
+      sunshineParts: { station: 'openmeteo', forecast: null },
+      sunshineSource: { text: 'Open-Meteo · lux unusable', fallback: true, problem: true },
+    }).find((i) => i.text.startsWith('Sunshine'));
+    expect(item.title).toBe('OM fills in');
+    expect(item.problem).toBe(true);
+  });
+
+  it('shows only the forecast part when no station part exists', () => {
+    const item = buildChartLegend({
+      ...base,
+      sunshineParts: { station: null, forecast: 'entity' },
+      sunshineSource: { text: 'ignored', fallback: true, problem: false },
+    }).find((i) => i.text.startsWith('Sunshine'));
+    expect(item.text).toBe('Sunshine: met.no (forecast)');
+    expect(item.title).toBeUndefined();
+  });
+
   it('keeps the plain line without source info', () => {
     expect(sun(null).text).toBe('Sunshine: Station (measured) · Open-Meteo (forecast)');
     expect(sun(null).problem).toBeUndefined();

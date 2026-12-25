@@ -69,6 +69,8 @@ export function crossCheckSunshine(
     return { verdict: 'not-enough-data', ratio: null, days, estimateHours, openMeteoHours };
   }
   const ratio = estimateHours / openMeteoHours;
-  const verdict = ratio < LOW_BELOW ? 'low' : ratio > HIGH_ABOVE ? 'high' : 'ok';
+  let verdict: SunshineCheckVerdict = 'ok';
+  if (ratio < LOW_BELOW) verdict = 'low';
+  else if (ratio > HIGH_ABOVE) verdict = 'high';
   return { verdict, ratio, days, estimateHours, openMeteoHours };
 }
