@@ -6,7 +6,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The info popup now says where the measured sunshine of the daily view comes from: `Station · estimated from illuminance · <sensor name>`, `Station · <sunshine sensor>`, or `Open-Meteo · <sensor name> cannot be used: <reason>` when the illuminance sensor cannot be used yet. The card also compares its estimate with Open-Meteo over the last 14 days. When the two are far apart (below 0.4 or above 2 times Open-Meteo's total), the popup shows both totals and the info button turns into a warning. The chart keeps your station's values. Nothing to do. See [How the sunshine bar works](docs/SUNSHINE.md).
+
 ### Changed
+
+- The `forecast.show_sunshine` hint in the editor no longer says that all sunshine hours come from Open-Meteo.
 
 - Measured sunshine estimated from an illuminance sensor no longer reads far too low in winter and at low sun. The card now calibrates the sensor on its own clear hours of the last 60 days and counts the time with direct sun. It is an estimate: a bright overcast day can still show one to three hours too much. If the sensor cannot be calibrated yet (for example fewer than 14 days of statistics, or a sensor indoors), the daily view shows Open-Meteo's sunshine instead of 0 h. Nothing to do. If you set `condition_mapping.sunshine_lux_ratio`, you keep the old method until you remove that key. `forecast.sunshine_from_illuminance: false` switches the estimate off and takes Open-Meteo instead.
 

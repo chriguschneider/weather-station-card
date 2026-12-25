@@ -116,8 +116,11 @@ values come from the weather entity first: when its forecast carries
 [ADR-0028](adr/0028-sunshine-entity-first.md)), the card uses that. Only
 where the entity has none does it fall back to
 [Open-Meteo](https://open-meteo.com/)'s `daily=sunshine_duration`
-endpoint — no extra sensors, no YAML, nothing to set up. A configured
-`sensors.sunshine_duration` overrides both for today's value.
+endpoint — no extra sensors, no YAML, nothing to set up. In the daily
+view the measured days come from `sensors.sunshine_duration`, or are
+estimated from `sensors.illuminance`; the card shows Open-Meteo there
+only when neither is set or usable. Which one applies, per view, is in
+[How the sunshine bar works](SUNSHINE.md).
 
 ```yaml
 forecast:
@@ -149,8 +152,8 @@ forecast entries carry `sunshine_duration` in minutes
 does), the forecast columns use that value. Open-Meteo then only fills
 the columns the entity leaves empty. If the entity covers every
 forecast column, and the past columns are daily with a
-`sensors.sunshine_duration` or `sensors.illuminance`, the card does not
-call Open-Meteo for the sunshine bar at all
+`sensors.sunshine_duration`, the card does not call Open-Meteo for the
+sunshine bar at all
 ([ADR-0028](adr/0028-sunshine-entity-first.md)).
 
 In hourly mode the bars are per-hour fractions (full bar = full hour
@@ -160,12 +163,6 @@ can't fit a label per bar — the bar height alone encodes the value.
 
 ### Limitations
 
-- **Lux-derived sunshine** (use your own illuminance sensor instead of
-  the Open-Meteo model) — calibration data in
-  [issue #6](https://github.com/chriguschneider/weather-station-card/issues/6).
-  Solar-**irradiance** sensors (W/m², `device_class: irradiance`) work
-  in the same `sensors.illuminance` slot since v2.2.3 — readings are
-  converted internally at 120 lm/W daylight luminous efficacy.
 - **PV-output-derived sunshine** for users with a solar inverter — same
   issue.
 - **Local-network-only operation** — the Open-Meteo path needs internet.
