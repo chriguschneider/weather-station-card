@@ -1,6 +1,22 @@
 // Cross-check of the illuminance sunshine estimate against Open-Meteo
 // (ADR-0036, step 6). Pure: day maps in, verdict out.
 
+import { findInDateArray, type DailySunshineInput } from './sunshine-source.js';
+
+/** Open-Meteo's daily sunshine (hours) for the given date keys; days it
+ *  has no value for are left out. */
+export function openMeteoSunshineByDay(
+  daily: DailySunshineInput | null | undefined,
+  keys: Iterable<string>,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of keys) {
+    const h = findInDateArray(daily, k);
+    if (h != null) out[k] = h;
+  }
+  return out;
+}
+
 export type SunshineCheckVerdict = 'ok' | 'low' | 'high' | 'not-enough-data';
 
 export interface SunshineCheck {

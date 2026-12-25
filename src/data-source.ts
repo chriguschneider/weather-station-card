@@ -609,6 +609,10 @@ export class MeasuredDataSource {
   config: DataSourceConfig;
   /** Set by each daily fetch; read by the info popup (ADR-0036). */
   illuminanceSunshine: IlluminanceSunshineState | null = null;
+  /** Hours per local day of the estimate, the days of the per-day cache
+   *  included; the cross-check reads it (ADR-0036, step 6). Null unless
+   *  the estimate is usable. */
+  illuminanceDays: Record<string, number> | null = null;
 
   private _timer: ReturnType<typeof setInterval> | null = null;
   private _listener: DataSourceListener | null = null;
@@ -763,6 +767,7 @@ export class MeasuredDataSource {
     end: Date,
   ): Promise<Map<string, number> | null> {
     this.illuminanceSunshine = null;
+    this.illuminanceDays = null;
     if (!this.hass) return null;
     const luxId = sensors.illuminance;
     if (!luxId || sensors.sunshine_duration) return null;
@@ -812,8 +817,9 @@ export class MeasuredDataSource {
       ? neededDays.filter((k) => cachedDays[k] === undefined)
       : neededDays;
     const fetchStart = missingDays.length === 0 ? today : start;
-    const usable = (map: Map<string, number> | null): Map<string, number> | null => {
+    const usable = (map: Map<string, number> | null, days?: Record<string, number> | null): Map<string, number> | null => {
       if (!map) return unusable('no-history');
+      this.illuminanceDays = { ...(days ?? Object.fromEntries(map)) };
       this.illuminanceSunshine = { method: method.kind, usable: true, ...(points ? { points } : {}) };
       return map;
     };
@@ -821,7 +827,7 @@ export class MeasuredDataSource {
     const samples = await this._luxSamples(luxId, fetchStart, end);
     // An opportunistic enhancement: a failed fetch shows no error banner,
     // cached days still serve.
-    if (!samples || samples.length < 2) return usable(this._luxMapFromCache(cachedDays, neededDays));
+    if (!samples || samples.length < 2) return usable(this._luxMapFromCache(cachedDays, neededDays), cachedDays);
 
     const perDay = method.kind === 'ratio'
       ? sunshineFromLuxHistory(samples, lat, lon, this.calendar, method.threshold)
@@ -851,7 +857,7 @@ export class MeasuredDataSource {
       if (updated[k] !== v) { updated[k] = v; dirty = true; }
     }
     if (dirty) saveLuxDayCache(cacheParams, method, updated);
-    return usable(map);
+    return usable(map, updated);
   }
 
   /** Lux samples of the illuminance sensor in [start, end), W/m² converted;

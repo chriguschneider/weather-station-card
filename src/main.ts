@@ -29,7 +29,7 @@ import {
 } from './forecast-pipeline.js';
 import { normalizeConfig, type CardConfig } from './card-config.js';
 import { pastFromOpenMeteo } from './past-source.js';
-import type { LiveSource } from './live-source.js';
+import { labelText, type LiveSource } from './live-source.js';
 import {
   extractSensorReadings,
   illuminanceUnit,
@@ -43,7 +43,7 @@ import {
   unitOf,
 } from './sensor-readings.js';
 import { AUTO_PICK_KEYS, autoPickSensor } from './sensor-match.js';
-import type { LegendItem } from './chart-legend.js';
+import type { LegendItem, SunshineSourceInfo } from './chart-legend.js';
 import { SourcesPopup, type SourceLine } from './sources-popup.js';
 import { resolveLocation } from './location.js';
 import { PROBABILITY_EXTRA_BOTTOM_PAD } from './chart/plugins/precip-label.js';
@@ -91,8 +91,11 @@ import {
   sourceLegend,
   sourceLines,
   sourcesAlert,
+  sunshineSourceInfo,
   type EntityNameHass,
-} from './render/source-lines.js';import {
+} from './render/source-lines.js';
+import { crossCheckSunshine, openMeteoSunshineByDay } from './sunshine-check.js';
+import {
   dayPagerRealignLeft,
   initialScrollDataReady,
   initialScrollGeneration,
@@ -1805,7 +1808,7 @@ _renderSourcesButton(place: 'main' | 'chart' = 'main'): unknown {
   }
   // Derived at render time from the availability scan's overdue ids, so grace
   // expiry re-renders the button (the controller requests the update).
-  const alert = sourcesAlert(cfg, this._liveSources, this._sources.overdueIds);
+  const alert = sourcesAlert(cfg, this._liveSources, this._sources.overdueIds, this._sunshineSourceInfo(cfg));
   const label = this._str(alert ? 'sources_button_problem' : 'sources_button');
   const button = this._activatable(
     (el) => this._openSourcesPopup(el),
@@ -1832,6 +1835,28 @@ _sourceLines(): SourceLine[] {
   });
 }
 
+// Source of the measured sunshine in the daily view and the cross-check
+// of the illuminance estimate against Open-Meteo (ADR-0036).
+_sunshineSourceInfo(config: any): SunshineSourceInfo | null {
+  const measured = this._sources.measured;
+  const state = measured?.illuminanceSunshine ?? null;
+  const days = measured?.illuminanceDays ?? null;
+  let check = null;
+  if (state?.method === 'beam' && state.usable && days) {
+    const om = openMeteoSunshineByDay(this._sources.openMeteoReader?.getDailyValues?.(), Object.keys(days));
+    check = crossCheckSunshine(days, om, this.calendar.dayKey(Date.now()));
+  }
+  return sunshineSourceInfo({
+    config,
+    state,
+    check,
+    str: (k) => this._str(k),
+    entityName: (eid) => this._entityName(eid),
+    language: this.language,
+    stationLabel: labelText(config.source_labels?.station, this._str('source_station')),
+  });
+}
+
 _entityName(entityId: string): string {
   return entityName(this._hass as unknown as EntityNameHass | null, entityId);
 }
@@ -1850,6 +1875,7 @@ _sourceLegend(config: any): LegendItem[] {
       return {
         pastFromOpenMeteo: plan.past === 'openmeteo',
         sunshineParts: plan.sunshine,
+        sunshineSource: this._sunshineSourceInfo(config),
         colors: {
           high: resolveCssVar(fc.temperature1_color, 'rgba(255, 152, 0, 1.0)', host),
           low: resolveTemp2Color(fc.temperature2_color, bg, host),
