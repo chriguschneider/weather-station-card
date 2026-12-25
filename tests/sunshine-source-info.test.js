@@ -133,7 +133,7 @@ describe('legend sunshine line', () => {
       sunshineParts: { station: 'sensor', forecast: null },
       sunshineSource: { text: 'Station · sensor.sun', problem: false },
     }).find((i) => i.text.startsWith('Sunshine'));
-    expect(item).toEqual({ swatch: 'bar', colors: ['gold'], text: 'Sunshine: Station · sensor.sun' });
+    expect(item).toEqual({ swatch: 'bar', colors: ['gold'], text: 'Sunshine: Station · sensor.sun (measured)' });
   });
 
   it('credits Open-Meteo for a fallback without a forecast part', () => {

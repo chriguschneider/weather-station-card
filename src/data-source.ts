@@ -812,10 +812,8 @@ export class MeasuredDataSource {
     for (let d = this.calendar.startOfDay(start); d.getTime() < todayMs; d = this.calendar.addDays(d, 1)) {
       neededDays.push(this.calendar.dayKey(d));
     }
-    const cachedDays = loadLuxDayCache(cacheParams, method);
-    const missingDays = cachedDays
-      ? neededDays.filter((k) => cachedDays[k] === undefined)
-      : neededDays;
+    const cachedDays = loadLuxDayCache(cacheParams, method) ?? {};
+    const missingDays = neededDays.filter((k) => cachedDays[k] === undefined);
     const fetchStart = missingDays.length === 0 ? today : start;
     const usable = (map: Map<string, number> | null, days: Record<string, number>): Map<string, number> | null => {
       if (!map) return unusable('no-history');
@@ -834,10 +832,8 @@ export class MeasuredDataSource {
       : sunshineFromIlluminance(samples, points ?? [], lat, lon, this.calendar);
 
     const map = new Map<string, number>();
-    if (cachedDays) {
-      for (const k of neededDays) {
-        if (cachedDays[k] !== undefined) map.set(k, cachedDays[k]);
-      }
+    for (const k of neededDays) {
+      if (cachedDays[k] !== undefined) map.set(k, cachedDays[k]);
     }
     for (const e of perDay) map.set(e.date, e.hours);
 
@@ -849,7 +845,7 @@ export class MeasuredDataSource {
     // parsing the key as a local time would read it in the browser's
     // zone rather than the server's (ADR-0026).
     const fetchedFromKey = this.calendar.dayKey(fetchStart);
-    const updated: Record<string, number> = { ...(cachedDays ?? {}) };
+    const updated: Record<string, number> = { ...cachedDays };
     let dirty = false;
     for (const k of neededDays) {
       if (k < fetchedFromKey) continue;
@@ -932,10 +928,9 @@ export class MeasuredDataSource {
    *  few samples: serve whatever completed days we have; null when the
    *  cache has nothing usable (caller falls to the next tier). */
   private _luxMapFromCache(
-    cachedDays: Record<string, number> | null,
+    cachedDays: Record<string, number>,
     neededDays: ReadonlyArray<string>,
   ): Map<string, number> | null {
-    if (!cachedDays) return null;
     const map = new Map<string, number>();
     for (const k of neededDays) {
       if (cachedDays[k] !== undefined) map.set(k, cachedDays[k]);
