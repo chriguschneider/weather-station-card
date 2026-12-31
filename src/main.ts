@@ -862,6 +862,9 @@ _synthesizeWeatherEntity(currentCondition: string | undefined): any {
 
   onHourlyForecast(): void {
     this._refreshNextRain();
+    // The snow-line row reads the hours on render (#605); no property of
+    // its own changes.
+    this.requestUpdate();
     // The daily bars' shares read these hours; repaint only when they moved.
     const rd = this.forecastChart?.renderData;
     if (!rd || !this.forecasts?.length) return;
@@ -1788,6 +1791,7 @@ _liveCtx(language?: string): LivePanelCtx {
       zero_degree_48h_change: this.zero_degree_48h_change,
       zero_degree_48h_at: this.zero_degree_48h_at,
       zero_degree_curve: this.zero_degree_curve,
+      zero_degree_hours: this._sources.hourlyForecast,
       next_rain_text: this.next_rain_text,
       next_rain_icon: this.next_rain_icon,
       next_rain_title: this.next_rain_title,

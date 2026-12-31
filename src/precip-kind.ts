@@ -119,13 +119,20 @@ export function turnsSnowierAt(
   for (const { h, start } of candidates) {
     const kind = kindFromCondition(h.condition);
     if (!kind || RANK[kind] <= RANK[current]) continue;
-    const mm = finite(h.precipitation);
-    if (mm === null || mm < MIN_PRECIP_MM) continue;
-    const pct = finite(h.precipitation_probability);
-    if (pct !== null && pct < MIN_PROBABILITY_PCT) continue;
+    if (!expectsPrecip(h)) continue;
     return { kind, at: new Date(start) };
   }
   return null;
+}
+
+/** True when the forecast hour carries a real event: at least 0.1 mm and
+ *  at least 50 %. An entity without a probability is judged on the
+ *  amount alone. */
+export function expectsPrecip(h: HourlyEntryLike): boolean {
+  const mm = finite(h.precipitation);
+  if (mm === null || mm < MIN_PRECIP_MM) return false;
+  const pct = finite(h.precipitation_probability);
+  return pct === null || pct >= MIN_PROBABILITY_PCT;
 }
 
 /** Icon for sleet and snow; null keeps the row's own icon. */
