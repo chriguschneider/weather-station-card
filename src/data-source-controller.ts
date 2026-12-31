@@ -61,7 +61,7 @@ export interface DataSourceHost extends ReactiveControllerHost {
   /** A source was dropped; the next hass tick must run the full path
    *  so it is rebuilt (ADR-0017). */
   onSourceDropped(): void;
-  /** The next-rain row's hourly forecast changed (#603). */
+  /** The hourly forecast of the daily view changed (#603, #604). */
   onHourlyForecast?(): void;
 }
 
@@ -101,8 +101,9 @@ export class DataSourceController implements ReactiveController {
 
   private _measuredUnsub: (() => void) | null = null;
   private _forecastUnsub: (() => void) | null = null;
-  // Second, hourly subscription for the next-rain row in the daily view
-  // (#603). Never feeds the chart, its data or its caches.
+  // Second, hourly subscription in the daily view for the next-rain row
+  // (#603) and the forecast bars' rain / sleet / snow shares (#604).
+  // Never feeds the chart data or its caches.
   private _hourlySource: ForecastDataSource | null = null;
   private _hourlyUnsub: (() => void) | null = null;
   private _hourlyEntity: string | null = null;
@@ -200,8 +201,9 @@ export class DataSourceController implements ReactiveController {
     this.scanAvailability(hass);
   }
 
-  /** The hourly forecast for the next-rain row: the chart's own data in
-   *  the hourly and today view, else the second subscription's. */
+  /** The hourly forecast for the next-rain row and the daily bars'
+   *  shares: the chart's own data in the hourly and today view, else the
+   *  second subscription's. */
   get hourlyForecast(): ReadonlyArray<HourlyEntryLike> {
     if (this._chartIsHourly()) return this.forecastData;
     return this._hourlyData;
@@ -213,14 +215,16 @@ export class DataSourceController implements ReactiveController {
   }
 
   // The weather entity the second subscription follows, or null: only
-  // for a shown next-rain row, when the chart holds no hours and the
-  // entity offers an hourly forecast.
+  // for a shown next-rain row or the daily view's forecast columns (their
+  // rain / sleet / snow shares, #604), when the chart holds no hours and
+  // the entity offers an hourly forecast.
   private _wantedHourlyEntity(hass: HassLike | null): string | null {
     const cfg = this.config;
     const entity = cfg.weather_entity;
     if (!entity || this._chartIsHourly()) return null;
-    if (cfg.show_attributes === false) return null;
-    if (!resolveAttributesLayout(cfg).some((col) => col.includes('next_rain'))) return null;
+    const nextRainShown = cfg.show_attributes !== false
+      && resolveAttributesLayout(cfg).some((col) => col.includes('next_rain'));
+    if (!nextRainShown && !this.wanted().forecast) return null;
     const supported = hass?.states?.[entity]?.attributes?.supported_features;
     if (typeof supported !== 'number' || (supported & WeatherEntityFeature.FORECAST_HOURLY) === 0) return null;
     return entity;

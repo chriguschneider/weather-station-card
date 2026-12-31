@@ -40,6 +40,8 @@ export interface ChartLike {
 /** A plugin: an id plus the draw hooks `chart/draw.ts` calls. */
 export interface ChartPlugin {
   id: string;
+  /** After the bars, before the temperature lines. */
+  afterBarsDraw?(chart: ChartLike): void;
   afterDraw?(chart: ChartLike): void;
   afterDatasetsDraw?(chart: ChartLike): void;
 }
@@ -60,6 +62,16 @@ export interface PluginRenderData {
    *  `show_precip_probability` row is off — the precip pill then keeps
    *  its one-line amount-only form. */
   precipProb?: ReadonlyArray<number | null | undefined> | null;
+  /** Rain / sleet / snow shares per column, summing to 1; null for a
+   *  dry column (#604). */
+  precipShares?: ReadonlyArray<PrecipSharesLike | null> | null;
+}
+
+/** What falls in one precipitation column. */
+export interface PrecipSharesLike {
+  rain: number;
+  sleet: number;
+  snow: number;
 }
 
 /** Subset of the card config the plugins read. Loosely typed because

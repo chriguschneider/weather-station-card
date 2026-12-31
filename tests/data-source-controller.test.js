@@ -511,15 +511,47 @@ describe('DataSourceController — hourly forecast for the next-rain row', () =>
     expect(ctrl.hourlyForecast).toEqual([]);
   });
 
-  it('closes once the row is no longer shown', () => {
+  it('closes once neither the row nor forecast columns are shown', () => {
     const { host, ctrl } = makeHost({ ...ROW, forecast: { type: 'daily' } });
     ctrl.sync(HASS_WX);
     const [hourly] = hourlySubs();
-    const old = host.config;
+    let old = host.config;
     host.config = { ...host.config, show_next_rain: false };
     host._hass = HASS_WX;
     ctrl.invalidate(old);
+    // The daily forecast columns still need it (#604).
+    expect(hourly.unsubscribed).toBe(false);
+    old = host.config;
+    host.config = { ...host.config, show_forecast: false };
+    ctrl.invalidate(old);
     expect(hourly.unsubscribed).toBe(true);
+  });
+
+  it('opens for the daily forecast columns without the next-rain row (#604)', () => {
+    const { host, ctrl } = makeHost({ forecast: { type: 'daily' } });
+    ctrl.sync(HASS_WX);
+    const [hourly] = hourlySubs();
+    expect(hourlySubs()).toHaveLength(1);
+    expect(hourly.config).toEqual({ weather_entity: 'weather.home', forecast: { type: 'hourly' } });
+    let notified = 0;
+    host.onHourlyForecast = () => { notified += 1; };
+    hourly.cb({ forecast: [HOUR] });
+    expect(ctrl.hourlyForecast).toEqual([HOUR]);
+    expect(notified).toBe(1);
+    expect(ctrl.forecastData).toEqual([]);
+    expect(host.sourceData).toBe(0);
+  });
+
+  it('opens one subscription only with both the row and the forecast columns', () => {
+    const { ctrl } = makeHost({ ...ROW, forecast: { type: 'daily' } });
+    ctrl.sync(HASS_WX);
+    ctrl.sync({ ...HASS_WX });
+    expect(hourlySubs()).toHaveLength(1);
+  });
+
+  it('opens none in station-only mode without the row', () => {
+    makeHost({ show_forecast: false, forecast: { type: 'daily' } }).ctrl.sync(HASS_WX);
+    expect(hourlySubs()).toHaveLength(0);
   });
 
   it('closes on a time-zone change', () => {
@@ -538,9 +570,9 @@ describe('DataSourceController — hourly forecast for the next-rain row', () =>
     expect(ctrl.hourlyForecast).toEqual([HOUR]);
   });
 
-  it('opens none without the row, without hourly support or without an entity state', () => {
-    makeHost({ forecast: { type: 'daily' } }).ctrl.sync(HASS_WX);
-    makeHost({ ...ROW, show_attributes: false, forecast: { type: 'daily' } }).ctrl.sync(HASS_WX);
+  it('opens none without the row and forecast, without hourly support or without an entity state', () => {
+    makeHost({ show_forecast: false, forecast: { type: 'daily' } }).ctrl.sync(HASS_WX);
+    makeHost({ ...ROW, show_forecast: false, show_attributes: false, forecast: { type: 'daily' } }).ctrl.sync(HASS_WX);
     makeHost({ ...ROW, weather_entity: 'weather.daily_only', forecast: { type: 'daily' } }).ctrl.sync(HASS_WX);
     makeHost({ ...ROW, forecast: { type: 'daily' } }).ctrl.sync(HASS);
     expect(hourlySubs()).toHaveLength(0);

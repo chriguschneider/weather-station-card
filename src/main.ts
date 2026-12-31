@@ -11,6 +11,7 @@ import {LitElement, html, nothing, svg} from 'lit';
 import {MDI_PATHS} from './icons/mdi-paths.js';
 import type { HassLike } from './data-source.js';
 import { classifyDay, clearSkyLuxAt, conditionThresholds } from './condition-classifier.js';
+import { columnPrecipShares, sharesListEqual, type ColumnEntryLike, type PrecipShares } from './precip-shares.js';
 import { resolveTemp2Color } from './format-utils.js';
 import { resolveCssVar } from './utils/resolve-css-var.js';
 import { getThemeTokens } from './utils/theme-tokens.js';
@@ -861,6 +862,11 @@ _synthesizeWeatherEntity(currentCondition: string | undefined): any {
 
   onHourlyForecast(): void {
     this._refreshNextRain();
+    // The daily bars' shares read these hours; repaint only when they moved.
+    const rd = this.forecastChart?.renderData;
+    if (!rd || !this.forecasts?.length) return;
+    const forecast = sanitizeForecastEntries(this.forecasts.slice(0, this.forecastItems));
+    if (!sharesListEqual(rd.precipShares, this._precipShares(forecast))) this.updateChart();
   }
 
   onOverlayData(): void {
@@ -1363,6 +1369,7 @@ computeForecastData({ config, forecastItems } = this) {
   return {
     forecast,
     dateTime,
+    precipShares: this._precipShares(forecast),
     tempHigh,
     // Coerced to [] because the dataset builder indexes by position; the
     // orchestrator hides the second line from tempLowAvailable, below.
@@ -1374,6 +1381,19 @@ computeForecastData({ config, forecastItems } = this) {
     dayLength,
     precipProb,
   };
+}
+
+// Rain / sleet / snow shares per chart column (precip-shares.ts, #604).
+_precipShares(forecast: ReadonlyArray<ColumnEntryLike>): Array<PrecipShares | null> {
+  return columnPrecipShares({
+    entries: forecast,
+    stationCount: this._stationCount || 0,
+    type: this.config?.forecast?.type,
+    hours: this._sources.hourlyForecast,
+    calendar: this.calendar,
+    now: Date.now(),
+    thresholds: conditionThresholds(this.config?.condition_mapping ?? {}),
+  });
 }
 
 updateChart({ forecasts, forecastChart } = this) {
@@ -1410,6 +1430,7 @@ updateChart({ forecasts, forecastChart } = this) {
       rd.tempLow = data.tempLow;
       rd.sunshine = data.sunshine;
       rd.precipProb = data.precipProb;
+      rd.precipShares = data.precipShares;
     }
     forecastChart.update();
   }

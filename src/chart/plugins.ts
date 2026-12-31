@@ -11,7 +11,14 @@ export type {
   CssStyleLike,
   PluginRenderData,
   PluginCardConfig,
+  PrecipSharesLike,
 } from './plugins/_shared.js';
+
+export {
+  createPrecipPatternPlugin,
+  barSegments,
+  type PrecipPatternPluginOpts,
+} from './plugins/precip-pattern.js';
 
 export {
   createSeparatorPlugin,

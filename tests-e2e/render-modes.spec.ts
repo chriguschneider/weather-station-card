@@ -138,6 +138,29 @@ for (const theme of THEMES) {
       });
     }
 
+    // Sleet stripes and snow dots over the precipitation bars (#604):
+    // a wintry dataset in which measured and forecast columns hold rain,
+    // sleet and snow, stacked per day in the daily view.
+    for (const forecastType of ['daily', 'hourly'] as const) {
+      const themeSuffix = theme === 'dark' ? '-dark' : '';
+      const name = `${forecastType}-combination-wintry${themeSuffix}`;
+      test(name, async ({ page }) => {
+        const fixture = buildFullFixture({ days: 7, wintry: true });
+        await mount(
+          page,
+          buildBaseConfig({
+            days: 7,
+            forecast_days: 7,
+            forecast: { type: forecastType, disable_animation: true },
+          }),
+          fixture,
+        );
+        await expect(page.locator(cardSelector())).toHaveScreenshot(
+          `${name}.png`,
+        );
+      });
+    }
+
     // 3 × 3 × 2 = 18 systematic baselines per theme.
     for (const mode of Object.keys(MODES) as Mode[]) {
       for (const forecastType of FORECAST_TYPES) {

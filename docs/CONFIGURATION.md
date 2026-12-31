@@ -420,6 +420,20 @@ expands user-supplied `var(...)` exactly as before.
 | `forecast.chart_datetime_color` | CSS colour or `'auto'` | _none_ | X-axis weekday / date colour. |
 | `forecast.chart_text_color` | CSS colour or `'auto'` | _none_ | All other chart text colour. |
 
+**Rain, sleet and snow.** The precipitation bars keep `precipitation_color`
+and show what falls with a white pattern on top: rain plain, sleet with
+diagonal stripes, snow with dots. In the daily view a day with more than
+one kind is stacked: rain at the bottom, sleet, snow on top; a kind under
+5 % of the day is left out. Forecast days follow the symbols of the weather
+entity's hourly forecast, weighted by its amounts; without hourly forecast
+(or for a day it covers less than 18 hours of) the day's own symbol decides,
+and for a dry symbol the mean of high and low. Past days are recalculated
+from your station: each hour's rain counts as rain, sleet or snow by that
+hour's measured temperature (the `condition_mapping` snow thresholds,
+`snow_max_c` and `snow_rain_max_c`). In the hourly view each column shows
+one kind: the forecast symbol, or the measured temperature for past hours;
+the today view's 3-hour columns follow the symbol they show.
+
 ## Units
 
 | Key | Values | Description |
