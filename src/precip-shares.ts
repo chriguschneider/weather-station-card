@@ -148,7 +148,7 @@ export function forecastDayShares(day: DayEntryLike, inputs: ForecastDayInputs):
   const total = finite(day.precipitation);
   if (total === null || total <= 0) return null;
   const { hoursOfDay, calendar, now, thresholds } = inputs;
-  const t = typeof day.datetime === 'string' ? Date.parse(day.datetime) : NaN;
+  const t = typeof day.datetime === 'string' ? Date.parse(day.datetime) : Number.NaN;
   if (Number.isFinite(t)) {
     const key = calendar.dayKey(t);
     const hours = hoursOfDay.get(key) ?? [];
@@ -192,7 +192,7 @@ export interface ColumnSharesInputs {
   entries: ReadonlyArray<ColumnEntryLike>;
   /** Leading station columns; the rest are forecast columns. */
   stationCount: number;
-  type: 'daily' | 'hourly' | 'today' | string | undefined;
+  type: string | undefined;
   /** Hourly forecast for the daily view's forecast columns. */
   hours: ReadonlyArray<HourlyEntryLike & { temperature?: unknown }>;
   calendar: Calendar;
@@ -200,7 +200,11 @@ export interface ColumnSharesInputs {
   thresholds: SnowThresholds;
 }
 
-/** Shares per chart column, positional; null for a dry column. */
+/** Shares per chart column, positional; null for a dry column. Daily view:
+ *  past days from the recorded hours, forecast days from the hourly
+ *  forecast. Hourly and today views: one kind per column, from the
+ *  condition the column's icon shows; a dry condition on a station column
+ *  falls back to its temperature. */
 export function columnPrecipShares(inputs: ColumnSharesInputs): Array<PrecipShares | null> {
   const { entries, stationCount, type, thresholds } = inputs;
   const daily = type !== 'hourly' && type !== 'today';
@@ -213,8 +217,9 @@ export function columnPrecipShares(inputs: ColumnSharesInputs): Array<PrecipShar
       if (station) return e.precip_shares ?? singleKind('rain');
       return forecastDayShares(e, { hoursOfDay, calendar: inputs.calendar, now: inputs.now, thresholds });
     }
-    // The 3 h columns of the today view keep the symbol they show.
-    const fromCondition = (!station || type === 'today') ? kindFromCondition(e.condition) : null;
+    // The bar matches the icon: the condition decides, and the station's
+    // mean temperature only when the condition is dry.
+    const fromCondition = kindFromCondition(e.condition);
     if (fromCondition) return singleKind(fromCondition);
     const temp = finite(e.temperature);
     if (station && temp !== null) return singleKind(kindFromTemperature(temp, thresholds));

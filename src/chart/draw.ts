@@ -168,9 +168,11 @@ export function barLayout(
 ): { sizeFactor: number; align: -1 | 0 | 1 } {
   const rawPct = typeof barPercentage === 'number' ? barPercentage : 0.8;
   const grouped = barCount > 1;
+  let align: -1 | 0 | 1 = 0;
+  if (grouped) align = barIdx === 0 ? -1 : 1;
   return {
     sizeFactor: grouped ? Math.min(rawPct, 1) * 0.5 : rawPct,
-    align: grouped ? (barIdx === 0 ? -1 : 1) : 0,
+    align,
   };
 }
 

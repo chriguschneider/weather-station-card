@@ -172,6 +172,19 @@ describe('hourly and today columns', () => {
   });
 });
 
+describe('hourly station columns follow their icon', () => {
+  const run = (condition) => columnPrecipShares({
+    entries: [{ datetime: '2026-12-31T10:00:00Z', precipitation: 1, condition, temperature: 0 }],
+    stationCount: 1, type: 'hourly', hours: [], calendar: cal, now: NOW, thresholds: T,
+  });
+  it('0 °C with snowy-rainy gives sleet', () => {
+    expect(run('snowy-rainy')).toEqual([singleKind('sleet')]);
+  });
+  it('0 °C with a dry condition goes by the temperature (snow)', () => {
+    expect(run('cloudy')).toEqual([singleKind('snow')]);
+  });
+});
+
 describe('helpers', () => {
   it('hasFrozenShare and sharesListEqual', () => {
     expect(hasFrozenShare(singleKind('rain'))).toBe(false);
