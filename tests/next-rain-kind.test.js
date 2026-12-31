@@ -78,7 +78,7 @@ describe('next-rain row: rain, sleet or snow', () => {
   });
 
   it('snowing: snow icon, "Now"', () => {
-    const r = row(undefined, { now: at('10:30'), raining: true, tempC: -2, hours: [hour('10:00', 'rainy')] });
+    const r = row(undefined, { now: at('10:30'), raining: true, tempC: -2, hours: [hour('10:00', 'snowy')] });
     expect(r.icons).toEqual(['mdi:weather-snowy']);
     expect(r.rendered).toBe('Now');
     expect(r.tooltip).toBe(`${en.next_rain_source_station} · Snow`);
