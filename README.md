@@ -140,6 +140,17 @@ Betas, manual install and what to do after an update:
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | error banners and common gotchas |
 | [Changelog](CHANGELOG.md) · [Migration](MIGRATION.md) | what changed, and what to do when upgrading |
 
+## Getting help
+
+1. Open the card's info popup (ⓘ, top right).
+2. Press **Copy diagnostics** at the bottom.
+3. Paste it into your forum post, [Discussion](https://github.com/chriguschneider/weather-station-card/discussions)
+   or [issue](https://github.com/chriguschneider/weather-station-card/issues/new/choose).
+
+It holds your card settings and entity ids, with the location rounded to
+about 10 km; read it before you post it. More in
+[Troubleshooting](docs/TROUBLESHOOTING.md#asking-for-help).
+
 ## Community
 
 Questions and ideas go to [Discussions](https://github.com/chriguschneider/weather-station-card/discussions),

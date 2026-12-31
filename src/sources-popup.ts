@@ -72,6 +72,28 @@ const STYLES = `
   .wsc-src-swatch-line { display: block; width: 100%; border-top: 2px solid currentColor; }
   .wsc-src-swatch-line.dashed { border-top-style: dashed; }
   .wsc-src-swatch-bar { display: block; width: 10px; height: 12px; margin: 0 auto; border-radius: 2px; }
+  .wsc-src-diag { margin-top: 16px; }
+  .wsc-src-diag-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .wsc-src-diag-button {
+    font: inherit;
+    font-size: 14px;
+    padding: 6px 12px;
+    border: 1px solid var(--divider-color, #ccc);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--primary-color, #03a9f4);
+    cursor: pointer;
+  }
+  .wsc-src-diag-button:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: 2px;
+  }
+  .wsc-src-diag-status { font-size: 13px; }
+  .wsc-src-diag-hint {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--secondary-text-color, #727272);
+  }
 `;
 
 export interface SourcesPopupStrings {
@@ -79,6 +101,24 @@ export interface SourcesPopupStrings {
   close: string;
   liveTitle: string;
   chartTitle: string;
+}
+
+export interface DiagnosticsStrings {
+  copy: string;
+  download: string;
+  copied: string;
+  downloaded: string;
+  hint: string;
+}
+
+/** Support export (#586); built only when a button is pressed. */
+export interface PopupDiagnostics {
+  strings: DiagnosticsStrings;
+  /** Markdown for the clipboard. */
+  markdown(): string;
+  /** JSON for the download. */
+  json(): string;
+  filename(): string;
 }
 
 export interface SourcesPopupOpts {
@@ -92,6 +132,8 @@ export interface SourcesPopupOpts {
   returnFocus?: HTMLElement | null;
   /** A line with an entity was activated; the popup is already closed. */
   onMoreInfo?(entityId: string): void;
+  /** Copy / download buttons; absent hides them. */
+  diagnostics?: PopupDiagnostics;
 }
 
 function swatch(item: LegendItem): HTMLElement {
@@ -142,6 +184,7 @@ export class SourcesPopup {
       }
       body.push(list);
     }
+    if (opts.diagnostics) body.push(this._diagnosticsBlock(opts.diagnostics, focusables));
     this._shell.open({
       root: opts.root,
       heading: el('span', 'wsc-src-heading', strings.title),
@@ -189,4 +232,52 @@ export class SourcesPopup {
     }
     return li;
   }
+
+  private _diagnosticsBlock(diag: PopupDiagnostics, focusables: HTMLElement[]): HTMLElement {
+    const { strings } = diag;
+    const status = el('span', 'wsc-src-diag-status');
+    status.setAttribute('role', 'status');
+    const button = (text: string, action: string, run: () => void): HTMLButtonElement => {
+      const b = el('button', 'wsc-src-diag-button', text);
+      b.type = 'button';
+      b.dataset.action = action;
+      b.addEventListener('click', run);
+      focusables.push(b);
+      return b;
+    };
+    const download = (): void => {
+      saveFile(diag.json(), diag.filename());
+      status.textContent = strings.downloaded;
+    };
+    const copy = async (): Promise<void> => {
+      try {
+        // Missing outside a secure context (HA over plain http).
+        const clip = navigator.clipboard as Clipboard | undefined;
+        if (!clip?.writeText) throw new Error('clipboard unavailable');
+        await clip.writeText(diag.markdown());
+        status.textContent = strings.copied;
+      } catch {
+        download();
+      }
+    };
+    const actions = el('div', 'wsc-src-diag-actions');
+    actions.append(
+      button(strings.copy, 'copy', () => { void copy(); }),
+      button(strings.download, 'download', download),
+      status,
+    );
+    const block = el('div', 'wsc-src-diag');
+    block.append(actions, el('p', 'wsc-src-diag-hint', strings.hint));
+    return block;
+  }
+}
+
+function saveFile(text: string, filename: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  // The click hands the URL to the download synchronously.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

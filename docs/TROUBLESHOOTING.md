@@ -42,6 +42,36 @@ both totals when the estimate from your illuminance sensor is far from
 Open-Meteo's. What each text means and what to check is in
 [How the sunshine bar works](SUNSHINE.md#when-the-hours-look-wrong).
 
+## Asking for help
+
+A question in the forum or a bug report gets answered much faster with
+the card's diagnostics attached:
+
+1. Open the info popup (ⓘ, top right of the card).
+2. Press **Copy diagnostics** at the bottom of the popup. Where the
+   browser does not allow copying (for example Home Assistant over plain
+   `http://`), the card downloads the same data as a
+   `weather-station-card-diagnostics-….json` file instead; **Download**
+   always does that.
+3. Paste it into your post in the
+   [Home Assistant forum](https://community.home-assistant.io/), your
+   [Discussion](https://github.com/chriguschneider/weather-station-card/discussions)
+   or your [issue](https://github.com/chriguschneider/weather-station-card/issues/new/choose),
+   or attach the downloaded file. On GitHub it shows as one collapsed
+   block.
+
+The diagnostics hold the card and Home Assistant versions, your browser,
+the card configuration as you set it, every configured sensor (entity id,
+integration, device class, unit, state, last change), the weather
+entity (integration, state, the forecast types it offers and the field
+names of its forecast, no forecast values), the state of the data
+sources (the same as `debug: true` shows) and, when the sunshine bar is
+estimated from illuminance, the calibration and the hours per day next to
+Open-Meteo's. The card's and Home Assistant's location are rounded to one
+decimal, about 10 km; nothing else is removed, so read it before you post
+it. Nothing is sent anywhere: the data only leaves your browser when you
+paste or attach it.
+
 ## Today's column is doubled — is that a bug?
 
 No — when both `show_station: true` and `show_forecast: true`, today

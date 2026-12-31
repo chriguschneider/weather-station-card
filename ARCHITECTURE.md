@@ -285,7 +285,16 @@ src/
 │
 ├── sources-popup.ts           (ADR-0031)  Data-sources popup behind the
 │                              ⓘ button: one line per live value plus
-│                              the chart legend (chart-legend.ts, pure).
+│                              the chart legend (chart-legend.ts, pure),
+│                              and the Copy diagnostics / Download
+│                              buttons (clipboard, Blob link).
+│
+├── diagnostics.ts             (#586)  Support export of the popup:
+│                              versions, config (location rounded to
+│                              0.1°), sensors, weather field names,
+│                              source state (reuses debug-panel.ts),
+│                              sunshine estimate. Pure, no DOM, no
+│                              network.
 │
 ├── popup-shell.ts             Shared overlay shell of both popups:
 │                              backdrop, close, Escape, Tab trap, focus
