@@ -10,7 +10,7 @@ import { validateConfig } from './config-validation.js';
 import {LitElement, html, nothing, svg} from 'lit';
 import {MDI_PATHS} from './icons/mdi-paths.js';
 import type { HassLike } from './data-source.js';
-import { classifyDay, clearSkyLuxAt } from './condition-classifier.js';
+import { classifyDay, clearSkyLuxAt, conditionThresholds } from './condition-classifier.js';
 import { resolveTemp2Color } from './format-utils.js';
 import { resolveCssVar } from './utils/resolve-css-var.js';
 import { getThemeTokens } from './utils/theme-tokens.js';
@@ -61,7 +61,7 @@ import { sanitizeForecastEntries } from './chart/sanitize.js';
 import { cardStyles } from './chart/styles.js';
 import { getDateTimeFormat } from './utils/intl-cache.js';
 import { isSunUp } from './moon.js';
-import { classifyNextRain, formatCheckedUntil, formatNextRain, nextRainIcon } from './next-rain.js';
+import { classifyNextRain, nextRainKind, nextRainRow, type NextRainRow } from './next-rain.js';
 import { parseZeroDegreeCurve, ZeroDegreePopup, type ZeroDegreePoint } from './zero-degree-popup.js';
 import {
   attrEntity, LIVE_READING_KEYS, shownValue, shownText, unitLabel,
@@ -216,6 +216,8 @@ class WeatherStationCard extends LitElement {
   next_rain_text: string | undefined;
   next_rain_icon: string | undefined;
   next_rain_title: string | undefined;
+  next_rain_change_icon: string | undefined;
+  next_rain_change_text: string | undefined;
   // Only runs while the row shows a minute countdown.
   _nextRainTimer: ReturnType<typeof setInterval> | null = null;
   // Counter → mm/h derivation: buffer, entity and its 30-s tick
@@ -432,6 +434,8 @@ static getStubConfig(hass: HassMain | null, _unusedEntities: string[], allEntiti
       next_rain_text: { attribute: false },
       next_rain_icon: { attribute: false },
       next_rain_title: { attribute: false },
+      next_rain_change_icon: { attribute: false },
+      next_rain_change_text: { attribute: false },
       unitTemperature: { attribute: false },
       unitSpeed: { attribute: false },
       unitPressure: { attribute: false },
@@ -851,6 +855,12 @@ _synthesizeWeatherEntity(currentCondition: string | undefined): any {
   // DataSourceHost (data-source-controller.ts).
   onSourceData(): void {
     this._refreshForecasts();
+    // The hourly and today view hand their forecast to the next-rain row.
+    this._refreshNextRain();
+  }
+
+  onHourlyForecast(): void {
+    this._refreshNextRain();
   }
 
   onOverlayData(): void {
@@ -1760,6 +1770,8 @@ _liveCtx(language?: string): LivePanelCtx {
       next_rain_text: this.next_rain_text,
       next_rain_icon: this.next_rain_icon,
       next_rain_title: this.next_rain_title,
+      next_rain_change_icon: this.next_rain_change_icon,
+      next_rain_change_text: this.next_rain_change_text,
       pressureDelta3h: this._sources.pressureDelta3h,
     },
     entityLink: (eid, content) => this._entityLink(eid, content),
@@ -1944,25 +1956,32 @@ _refreshNextRain(): void {
   const view = classifyNextRain(stateObj, now, this._isRainingNow());
   const str = (k: string) => this._str(k);
 
-  let text = '';
-  let icon = '';
-  let title = '';
+  let row: NextRainRow = { text: '', icon: '', title: '', changeIcon: '', changeText: '' };
   if (view) {
-    const lang = this._lang;
-    const hour12 = this.config?.use_12hour_format;
-    const strings = {
+    const tempReading = this._readings?.temperature;
+    const measured = tempReading?.source?.kind === 'station' || tempReading?.source?.kind === 'stale';
+    const weatherEid = this.config?.weather_entity;
+    const info = nextRainKind(view, now, {
+      tempC: measured ? tempReading.canonical : null,
+      hours: this._sources.hourlyForecast,
+      weatherState: weatherEid ? this._hass?.states?.[weatherEid]?.state : undefined,
+      thresholds: conditionThresholds(this.config?.condition_mapping ?? {}),
+    });
+    row = nextRainRow(view, info, now, this._lang, this.config?.use_12hour_format, {
       now: str('next_rain_now'),
       none: str('next_rain_none'),
       checked_until: str('next_rain_checked_until'),
-    };
-    text = formatNextRain(view, lang, hour12, strings, this.calendar);
-    icon = nextRainIcon(view);
-    if (view.kind === 'none') title = formatCheckedUntil(view, now, lang, hour12, strings, this.calendar);
-    else if ('source' in view && view.source) title = str(`next_rain_source_${view.source}`);
+      source: (s) => str(`next_rain_source_${s}`),
+    }, {
+      kind: { rain: str('next_rain_kind_rain'), sleet: str('next_rain_kind_sleet'), snow: str('next_rain_kind_snow') },
+      turns_to: str('next_rain_turns_to'),
+    }, this.calendar);
   }
-  this.next_rain_text = text;
-  this.next_rain_icon = icon;
-  this.next_rain_title = title;
+  this.next_rain_text = row.text;
+  this.next_rain_icon = row.icon;
+  this.next_rain_title = row.title;
+  this.next_rain_change_icon = row.changeIcon;
+  this.next_rain_change_text = row.changeText;
 
   if (view?.kind === 'minutes') this._startNextRainTick();
   else this._stopNextRainTick();

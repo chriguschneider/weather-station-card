@@ -42,6 +42,9 @@ import {
 } from './utils/availability-grace.js';
 import type { Calendar } from './utils/time-zone.js';
 import { TeardownRegistry } from './teardown-registry.js';
+import { resolveAttributesLayout } from './attributes-layout.js';
+import { WeatherEntityFeature } from './const.js';
+import type { HourlyEntryLike } from './precip-kind.js';
 
 /** What the controller needs from the card. */
 export interface DataSourceHost extends ReactiveControllerHost {
@@ -58,6 +61,8 @@ export interface DataSourceHost extends ReactiveControllerHost {
   /** A source was dropped; the next hass tick must run the full path
    *  so it is rebuilt (ADR-0017). */
   onSourceDropped(): void;
+  /** The next-rain row's hourly forecast changed (#603). */
+  onHourlyForecast?(): void;
 }
 
 // Config keys whose change rebuilds a source. forecast.type drives both
@@ -96,6 +101,12 @@ export class DataSourceController implements ReactiveController {
 
   private _measuredUnsub: (() => void) | null = null;
   private _forecastUnsub: (() => void) | null = null;
+  // Second, hourly subscription for the next-rain row in the daily view
+  // (#603). Never feeds the chart, its data or its caches.
+  private _hourlySource: ForecastDataSource | null = null;
+  private _hourlyUnsub: (() => void) | null = null;
+  private _hourlyEntity: string | null = null;
+  private _hourlyData: PipelineEntry[] = [];
   // Mode-toggle lazy cache, keyed by fetch key: station 'day' | 'hour',
   // forecast 'daily' | 'hourly'. 'today' shares the hourly keys, so
   // hourly ↔ today needs no refetch.
@@ -116,6 +127,7 @@ export class DataSourceController implements ReactiveController {
     this._teardown.add(() => this.teardownForecast());
     this._teardown.add(() => this._dropOpenMeteo());
     this._teardown.add(() => this._clearGraceTimer());
+    this._teardown.add(() => this._teardownHourly());
   }
 
   hostDisconnected(): void {
@@ -184,7 +196,70 @@ export class DataSourceController implements ReactiveController {
       this.teardownForecast();
       this.forecastError = null;
     }
+    this.syncHourly(hass);
     this.scanAvailability(hass);
+  }
+
+  /** The hourly forecast for the next-rain row: the chart's own data in
+   *  the hourly and today view, else the second subscription's. */
+  get hourlyForecast(): ReadonlyArray<HourlyEntryLike> {
+    if (this._chartIsHourly()) return this.forecastData;
+    return this._hourlyData;
+  }
+
+  private _chartIsHourly(): boolean {
+    const type = this.config.forecast?.type;
+    return this.wanted().forecast && (type === 'hourly' || type === 'today');
+  }
+
+  // The weather entity the second subscription follows, or null: only
+  // for a shown next-rain row, when the chart holds no hours and the
+  // entity offers an hourly forecast.
+  private _wantedHourlyEntity(hass: HassLike | null): string | null {
+    const cfg = this.config;
+    const entity = cfg.weather_entity;
+    if (!entity || this._chartIsHourly()) return null;
+    if (cfg.show_attributes === false) return null;
+    if (!resolveAttributesLayout(cfg).some((col) => col.includes('next_rain'))) return null;
+    const supported = hass?.states?.[entity]?.attributes?.supported_features;
+    if (typeof supported !== 'number' || (supported & WeatherEntityFeature.FORECAST_HOURLY) === 0) return null;
+    return entity;
+  }
+
+  /** Open, keep or close the next-rain row's hourly subscription. Runs
+   *  after the chart's sources, so it never delays their first request. */
+  syncHourly(hass: HassLike | null): void {
+    const want = this._wantedHourlyEntity(hass);
+    if (want === this._hourlyEntity) {
+      if (want && hass) this._hourlySource?.setHass(hass);
+      return;
+    }
+    this._teardownHourly();
+    if (!want || !hass) return;
+    this._hourlyEntity = want;
+    const cfg: DataSourceConfig = { weather_entity: want, forecast: { type: 'hourly' } };
+    const source = new ForecastDataSource(hass, cfg, this.host.calendar);
+    this._hourlySource = source;
+    this._hourlyUnsub = source.subscribe((event) => {
+      try {
+        if (this._hourlySource !== source) return;
+        const data = (event.forecast || []) as unknown as PipelineEntry[];
+        if (forecastsEqual(this._hourlyData, data)) return;
+        this._hourlyData = data;
+        this.host.onHourlyForecast?.();
+      } catch (err) {
+        console.error('[weather-station-card] hourly forecast callback failed', err);
+      }
+    });
+  }
+
+  private _teardownHourly(): void {
+    if (this._hourlyUnsub) { this._hourlyUnsub(); this._hourlyUnsub = null; }
+    const had = this._hourlyData.length > 0;
+    this._hourlySource = null;
+    this._hourlyEntity = null;
+    this._hourlyData = [];
+    if (had) this.host.onHourlyForecast?.();
   }
 
   private _createMeasured(hass: HassLike): void {
@@ -276,6 +351,8 @@ export class DataSourceController implements ReactiveController {
   // key is restored at once so the chart doesn't blank while the new
   // subscription is in flight. Returns false when nothing changed.
   invalidate(oldConfig: unknown): boolean {
+    // Row, view or entity may have changed; none of it rebuilds the chart.
+    this.syncHourly(this.host._hass);
     const stale = (key: string) =>
       JSON.stringify(keyPath(this.config, key)) !== JSON.stringify(keyPath(oldConfig, key));
     const stationStale = STATION_KEYS.some(stale);
@@ -335,6 +412,7 @@ export class DataSourceController implements ReactiveController {
     if (this.measured) this.teardownStation();
     this._forecastCache = {};
     if (this.forecastSource) this.teardownForecast();
+    this._teardownHourly();
     this._dropOpenMeteo();
   }
 
