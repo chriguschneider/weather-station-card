@@ -60,7 +60,7 @@ jobs:
         # fails, so a coverage regression blocks the PR instead of
         # surfacing on master after the merge (v2.2.0 lesson: the
         # scan uploaded fine, the gate result was never enforced).
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         with:
           args: -Dsonar.qualitygate.wait=true
         env:
