@@ -2,7 +2,7 @@
 // Data-sources popup DOM (#431): lines, legend, more-info, keyboard,
 // focus return.
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SourcesPopup, formatSourceLine } from '../src/sources-popup.js';
 import { isSensorProblem } from '../src/live-source.js';
 
@@ -129,5 +129,122 @@ describe('SourcesPopup', () => {
     const popup = open();
     popup.close();
     expect(() => popup.close()).not.toThrow();
+  });
+});
+
+describe('SourcesPopup diagnostics (#586)', () => {
+  const DIAG_STRINGS = {
+    copy: 'Copy diagnostics',
+    download: 'Download',
+    copied: 'Diagnostics copied',
+    downloaded: 'Diagnostics downloaded',
+    hint: 'Contains your card settings and entity ids, the location rounded to about 10 km. Read it before you post it.',
+  };
+  let clicks;
+  let originalClipboard;
+
+  beforeEach(() => {
+    clicks = [];
+    originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    URL.createObjectURL = vi.fn(() => 'blob:diag');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      clicks.push({ href: this.href, download: this.download });
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+    else delete navigator.clipboard;
+  });
+
+  function setClipboard(writeText) {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: writeText ? { writeText } : undefined });
+  }
+
+  function openDiag() {
+    const diag = {
+      strings: DIAG_STRINGS,
+      markdown: vi.fn(() => '<details>md</details>'),
+      json: vi.fn(() => '{"a":1}'),
+      filename: vi.fn(() => 'weather-station-card-diagnostics-20261231-1005.json'),
+    };
+    open({ diagnostics: diag });
+    return diag;
+  }
+
+  const button = (action) => root.querySelector(`.wsc-src-diag-button[data-action="${action}"]`);
+  const status = () => root.querySelector('.wsc-src-diag-status');
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it('has no buttons without diagnostics', () => {
+    open();
+    expect(root.querySelector('.wsc-src-diag')).toBeNull();
+  });
+
+  it('renders two named buttons, a live status and the privacy hint', () => {
+    openDiag();
+    expect(button('copy').tagName).toBe('BUTTON');
+    expect(button('copy').textContent).toBe('Copy diagnostics');
+    expect(button('download').textContent).toBe('Download');
+    expect(button('copy').type).toBe('button');
+    expect(status().getAttribute('role')).toBe('status');
+    expect(root.querySelector('.wsc-src-diag-hint').textContent).toBe(DIAG_STRINGS.hint);
+  });
+
+  it('reaches both buttons with Tab', () => {
+    openDiag();
+    const backdrop = root.querySelector('.wsc-src-backdrop');
+    const tab = () => backdrop.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    const visited = [];
+    for (let i = 0; i < 10; i++) {
+      tab();
+      visited.push(document.activeElement);
+    }
+    expect(visited).toContain(button('copy'));
+    expect(visited).toContain(button('download'));
+  });
+
+  it('copies the markdown to the clipboard and confirms', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    setClipboard(writeText);
+    const diag = openDiag();
+    button('copy').click();
+    await flush();
+    expect(writeText).toHaveBeenCalledWith('<details>md</details>');
+    expect(status().textContent).toBe('Diagnostics copied');
+    expect(clicks).toEqual([]);
+    expect(diag.json).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the download when the clipboard rejects', async () => {
+    setClipboard(vi.fn(() => Promise.reject(new Error('NotAllowedError'))));
+    openDiag();
+    button('copy').click();
+    await flush();
+    expect(clicks).toEqual([{ href: 'blob:diag', download: 'weather-station-card-diagnostics-20261231-1005.json' }]);
+    expect(status().textContent).toBe('Diagnostics downloaded');
+  });
+
+  it('falls back to the download when there is no clipboard', async () => {
+    setClipboard(undefined);
+    openDiag();
+    button('copy').click();
+    await flush();
+    expect(clicks).toHaveLength(1);
+    expect(status().textContent).toBe('Diagnostics downloaded');
+  });
+
+  it('downloads the json as a file and frees the blob url', async () => {
+    const diag = openDiag();
+    button('download').click();
+    expect(diag.json).toHaveBeenCalled();
+    const blob = URL.createObjectURL.mock.calls[0][0];
+    expect(blob.type).toBe('application/json');
+    expect(clicks).toEqual([{ href: 'blob:diag', download: 'weather-station-card-diagnostics-20261231-1005.json' }]);
+    expect(status().textContent).toBe('Diagnostics downloaded');
+    await flush();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:diag');
   });
 });

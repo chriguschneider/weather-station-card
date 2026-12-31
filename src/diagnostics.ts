@@ -5,6 +5,7 @@
 
 import { WeatherEntityFeature } from './const.js';
 import { resolveLocation } from './location.js';
+import { unitOf } from './sensor-readings.js';
 import type { SourcePlan } from './forecast-pipeline.js';
 import type { IlluminanceSunshineState } from './data-source.js';
 import type { SunshineCheck } from './sunshine-check.js';
@@ -69,13 +70,15 @@ function roundCoord(v: unknown): unknown {
   return typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : v;
 }
 
-function roundLatLon<T>(obj: T): T {
+function roundLatLon(obj: unknown): unknown {
   if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return obj;
-  const out: Record<string, unknown> = { ...(obj as Record<string, unknown>) };
+  const out: Record<string, unknown> = { ...obj };
   if ('latitude' in out) out.latitude = roundCoord(out.latitude);
   if ('longitude' in out) out.longitude = roundCoord(out.longitude);
-  return out as T;
+  return out;
 }
+
+const byText = (a: string, b: string): number => a.localeCompare(b);
 
 function configSection(config: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
   if (!config) return null;
@@ -96,12 +99,11 @@ function sensorsSection(ctx: DiagnosticsCtx): Record<string, unknown> {
       out[key] = { entity_id: id, integration: integrationOf(ctx.hass, id), missing: true };
       continue;
     }
-    const attrs = st.attributes ?? {};
     out[key] = {
       entity_id: id,
       integration: integrationOf(ctx.hass, id),
-      device_class: attrs.device_class ?? null,
-      unit: attrs.unit_of_measurement ?? null,
+      device_class: st.attributes?.device_class ?? null,
+      unit: unitOf(st) ?? null,
       state: st.state,
       last_changed: st.last_changed ?? null,
     };
@@ -119,7 +121,7 @@ function forecastTypesOf(features: unknown): string[] {
 }
 
 function fieldNames(entry: object | null | undefined): string[] | null {
-  return entry && typeof entry === 'object' ? Object.keys(entry).sort() : null;
+  return entry && typeof entry === 'object' ? Object.keys(entry).sort(byText) : null;
 }
 
 function weatherSection(ctx: DiagnosticsCtx): Record<string, unknown> | null {
@@ -174,7 +176,7 @@ function sunshineSection(s: DiagnosticsSunshine): Record<string, unknown> | null
     usable: s.state.usable,
     reason: s.state.reason ?? null,
     calibration_points: s.state.points ?? [],
-    days: Object.keys(days).sort().map((date) => ({
+    days: Object.keys(days).sort(byText).map((date) => ({
       date,
       estimate_hours: days[date],
       open_meteo_hours: s.openMeteo?.[date] ?? null,
@@ -207,7 +209,8 @@ export function buildDiagnostics(ctx: DiagnosticsCtx): Record<string, unknown> {
     sources: sourcesSection(ctx),
     sunshine: sunshineSection(ctx.sunshine),
   };
-  return JSON.parse(JSON.stringify(obj, (k, v) => (BLOCKED_KEYS.has(k) ? undefined : v)));
+  const json = JSON.stringify(obj, (k, v: unknown) => (BLOCKED_KEYS.has(k) ? undefined : v));
+  return JSON.parse(json) as Record<string, unknown>;
 }
 
 /** Markdown: one collapsed block on GitHub and the HA forum. */
