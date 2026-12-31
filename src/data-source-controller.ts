@@ -67,8 +67,13 @@ export interface DataSourceHost extends ReactiveControllerHost {
 
 // Config keys whose change rebuilds a source. forecast.type drives both
 // the recorder period and the subscribe forecast_type; the Open-Meteo
-// opt-ins turn the no-station past block on or off (ADR-0015).
-const STATION_KEYS = ['sensors', 'days', 'show_station', 'forecast.type', 'forecast.openmeteo_history', 'forecast.openmeteo'];
+// opt-ins turn the no-station past block on or off (ADR-0015). The
+// recorder source derives sunshine and conditions from the last two
+// (ADR-0036).
+const STATION_KEYS = [
+  'sensors', 'days', 'show_station', 'forecast.type', 'forecast.openmeteo_history', 'forecast.openmeteo',
+  'forecast.sunshine_from_illuminance', 'condition_mapping',
+];
 const FORECAST_KEYS = ['show_forecast', 'weather_entity', 'forecast.type'];
 
 const keyPath = (obj: unknown, path: string): unknown => path.split('.').reduce<unknown>(

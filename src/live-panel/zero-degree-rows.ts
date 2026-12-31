@@ -57,9 +57,10 @@ export function zeroDegreePlace(ctx: LivePanelCtx, elevation: number): string {
   return name ? `${name} ${metres}` : metres;
 }
 
-/** Weekday + clock of a curve point; the weekday sits in its own span so
- *  the narrow-card breakpoint can drop it and keep the time. */
-export function zeroDegreeWhen(ctx: LivePanelCtx, t: number): { day: string; time: string } {
+/** Weekday + clock of a curve point, and whether it falls on the card's
+ *  current day. The weekday sits in its own span so the narrow-card
+ *  breakpoint can drop it for today and keep the time (#612). */
+export function zeroDegreeWhen(ctx: LivePanelCtx, t: number): { day: string; time: string; today: boolean } {
   const d = new Date(t);
   const timeZone = ctx.calendar.timeZone;
   return {
@@ -67,6 +68,7 @@ export function zeroDegreeWhen(ctx: LivePanelCtx, t: number): { day: string; tim
     time: getDateTimeFormat(ctx.language, {
       hour: 'numeric', minute: 'numeric', hour12: ctx.config.use_12hour_format, timeZone,
     }).format(d),
+    today: ctx.calendar.isSameDay(t, Date.now()),
   };
 }
 
@@ -270,7 +272,7 @@ export function climateRowZeroDegree48h(
   const title = `${sentence} · ${trend}`;
   const iconTpl = icon ? html`<ha-icon icon="${icon}"></ha-icon> ` : '';
   const row = html`${ctx.zeroDegreeLink(eid,
-    html`${iconTpl}<span class="wsc-zd-target" style=${style}>${lead}${level} <span class="wsc-zd-day">${when.day}</span> ${when.time}</span>`)}`;
+    html`${iconTpl}<span class="wsc-zd-target" style=${style}>${lead}${level} <span class="wsc-zd-day${when.today ? ' wsc-zd-today' : ''}">${when.day}</span> ${when.time}</span>`)}`;
   return html`<span title=${title} aria-label=${title}>${row}</span>`;
 }
 

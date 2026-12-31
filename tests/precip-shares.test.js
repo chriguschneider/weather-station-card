@@ -149,6 +149,30 @@ describe('station days from recorded hours', () => {
   });
 });
 
+describe('past daily columns without recorded hours (Open-Meteo history, #612)', () => {
+  const run = (entry) => columnPrecipShares({
+    entries: [entry], stationCount: 1, type: 'daily', hours: [], calendar: cal, now: NOW, thresholds: T,
+  })[0];
+  const past = (condition, extra = {}) => day('2026-12-29', 4, condition, extra);
+
+  it('snowy is snow, snowy-rainy is sleet', () => {
+    expect(run(past('snowy'))).toEqual({ rain: 0, sleet: 0, snow: 1 });
+    expect(run(past('snowy-rainy'))).toEqual({ rain: 0, sleet: 1, snow: 0 });
+  });
+
+  it('rainy, a dry condition and a missing one stay rain, even on a frosty day', () => {
+    const frost = { temperature: -2, templow: -8 };
+    expect(run(past('rainy', frost))).toEqual(singleKind('rain'));
+    expect(run(past('sunny', frost))).toEqual(singleKind('rain'));
+    expect(run(past(undefined, frost))).toEqual(singleKind('rain'));
+  });
+
+  it('recorded precip_shares win over the condition', () => {
+    const shares = { rain: 0.5, sleet: 0, snow: 0.5 };
+    expect(run(past('snowy', { precip_shares: shares }))).toEqual(shares);
+  });
+});
+
 describe('hourly and today columns', () => {
   const entries = [
     { datetime: '2026-12-31T07:00:00Z', precipitation: 1, temperature: -2, condition: 'rainy' },
