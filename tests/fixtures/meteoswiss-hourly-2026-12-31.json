@@ -1,0 +1,15 @@
+[
+{"datetime":"2026-12-31T08:00:00+00:00","condition":"rainy","precipitation":0.1,"precipitation_probability":100,"temperature":5.9},
+{"datetime":"2026-12-31T09:00:00+00:00","condition":"rainy","precipitation":1.1,"precipitation_probability":100,"temperature":6.2},
+{"datetime":"2026-12-31T10:00:00+00:00","condition":"rainy","precipitation":1.1,"precipitation_probability":100,"temperature":6.4},
+{"datetime":"2026-12-31T11:00:00+00:00","condition":"rainy","precipitation":0.3,"precipitation_probability":96,"temperature":6.5},
+{"datetime":"2026-12-31T12:00:00+00:00","condition":"rainy","precipitation":0,"precipitation_probability":96,"temperature":6.5},
+{"datetime":"2026-12-31T13:00:00+00:00","condition":"rainy","precipitation":0,"precipitation_probability":75,"temperature":6.3},
+{"datetime":"2026-12-31T14:00:00+00:00","condition":"partlycloudy","precipitation":0,"precipitation_probability":29,"temperature":6.1},
+{"datetime":"2026-12-31T15:00:00+00:00","condition":"partlycloudy","precipitation":0,"precipitation_probability":29,"temperature":5.4},
+{"datetime":"2026-12-31T16:00:00+00:00","condition":"partlycloudy","precipitation":0,"precipitation_probability":31,"temperature":4.7},
+{"datetime":"2026-12-31T17:00:00+00:00","condition":"snowy-rainy","precipitation":0,"precipitation_probability":55,"temperature":3.9},
+{"datetime":"2026-12-31T18:00:00+00:00","condition":"snowy-rainy","precipitation":0.3,"precipitation_probability":78,"temperature":3.3},
+{"datetime":"2026-12-31T19:00:00+00:00","condition":"snowy-rainy","precipitation":0.1,"precipitation_probability":82,"temperature":2.8},
+{"datetime":"2026-12-31T20:00:00+00:00","condition":"snowy-rainy","precipitation":0,"precipitation_probability":78,"temperature":2.5}
+]

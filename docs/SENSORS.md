@@ -144,7 +144,13 @@ data is fetched client-side, so it's not centralised on your HA server.
 Open-Meteo's privacy policy is at
 [open-meteo.com/en/terms](https://open-meteo.com/en/terms). If you'd
 rather not have any browser call out, leave `show_sunshine` off
-(default).
+(default) or set `forecast.openmeteo: false`.
+
+This also applies when the measured days are estimated from
+`sensors.illuminance`: the daily view then always queries Open-Meteo,
+to fill in when the sensor cannot be calibrated and for the
+[cross-check](SUNSHINE.md#estimated-from-illuminance). With
+`forecast.openmeteo: false` the estimate still runs, without both.
 
 **Weather entities with their own sunshine forecast.** When the
 forecast entries carry `sunshine_duration` in minutes
@@ -163,8 +169,8 @@ can't fit a label per bar — the bar height alone encodes the value.
 
 ### Limitations
 
-- **PV-output-derived sunshine** for users with a solar inverter — same
-  issue.
+- **PV-output-derived sunshine** for users with a solar inverter — see
+  [issue #6](https://github.com/chriguschneider/weather-station-card/issues/6).
 - **Local-network-only operation** — the Open-Meteo path needs internet.
 
 ## Open-Meteo past block (no station sensors)

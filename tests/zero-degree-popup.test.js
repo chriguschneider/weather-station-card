@@ -535,7 +535,8 @@ async function mountCard(hass, extraConfig = {}) {
 // or, without a curve, the v2.12 snowflake + trending arrow.
 const rowLinks = (card) =>
   [...card.shadowRoot.querySelectorAll('.wsc-entity-link')]
-    .filter((el) => /^mdi:(snowflake|arrow-)/.test(el.querySelector('ha-icon')?.getAttribute('icon') || ''));
+    .filter((el) => el.querySelector('.wsc-zd-target')
+      || /^mdi:(snowflake|arrow-)/.test(el.querySelector('ha-icon')?.getAttribute('icon') || ''));
 
 describe('card: zero-degree rows', () => {
   it('with a curve both rows open the popup instead of more-info', async () => {
@@ -647,7 +648,7 @@ function trendHass(now, { haElevation, attrs = {} } = {}) {
 const rows = (card) => {
   const [current, trend] = rowLinks(card);
   return { current, trend, currentIcon: current.querySelector('ha-icon').getAttribute('icon'),
-    trendIcon: trend.querySelector('ha-icon').getAttribute('icon') };
+    trendIcon: trend.querySelector('ha-icon')?.getAttribute('icon') ?? null };
 };
 const titleOf = (link) => link.closest('[title]')?.getAttribute('title') ?? null;
 
@@ -660,13 +661,14 @@ describe('card: zero-degree trend and site state (#333)', () => {
     expect(trendIcon).toBe('mdi:arrow-down');
     expect(trend.querySelector('small')).toBeNull();
     expect(trend.querySelector('.wsc-zd-target').textContent.replace(/\s+/g, ' ').trim())
-      .toBe('1,586 m Thu 05:00');
+      .toBe('1,290 m Thu 05:00');
     expect(trend.querySelector('.wsc-zd-day').textContent).toBe('Thu');
     expect(trend.querySelector('.wsc-zd-target').getAttribute('style')).toBeNull();
-    expect(titleOf(trend)).toBe('Falls fast to 1,586 m Thu 05:00 · now 2,506 m · then up to 2,556 m Fri 06:00');
-    // No elevation anywhere: plain icon, no site tooltip.
+    expect(titleOf(trend)).toBe('Snow line about 1,290 m (estimated) · Falls fast to 1,586 m Thu 05:00 · now 2,506 m · then up to 2,556 m Fri 06:00');
+    // No elevation anywhere: plain icon, no site in the tooltip.
     expect(currentIcon).toBe('mdi:snowflake-thermometer');
-    expect(titleOf(current)).toBeNull();
+    expect(current.textContent.trim()).toBe('2,210 m');
+    expect(titleOf(current)).toBe('Snow line about 2,210 m (estimated) · Zero-degree level 2,506 m');
     // The popup still opens from both rows (#330).
     expect(trend.getAttribute('aria-haspopup')).toBe('dialog');
     expect(current.getAttribute('aria-haspopup')).toBe('dialog');
@@ -677,8 +679,8 @@ describe('card: zero-degree trend and site state (#333)', () => {
     const { trend, trendIcon } = rows(card);
     expect(trendIcon).toBe('mdi:arrow-top-right');
     expect(trend.querySelector('.wsc-zd-target').textContent.replace(/\s+/g, ' ').trim())
-      .toBe('2,556 m Fri 06:00');
-    expect(titleOf(trend)).toBe('Rises to 2,556 m Fri 06:00 · now 1,670 m');
+      .toBe('2,260 m Fri 06:00');
+    expect(titleOf(trend)).toBe('Snow line about 2,260 m (estimated) · Rises to 2,556 m Fri 06:00 · now 1,670 m');
   });
 
   it('a flat curve reads "Stays between"', async () => {
@@ -691,20 +693,22 @@ describe('card: zero-degree trend and site state (#333)', () => {
     const card = await mountCard(hass);
     const { trend, trendIcon } = rows(card);
     expect(trendIcon).toBe('mdi:arrow-right');
-    expect(titleOf(trend)).toBe('Stays between 2,450 and 2,600 m');
+    expect(titleOf(trend)).toBe('Snow line about 2,150 m (estimated) · Stays between 2,450 and 2,600 m');
   });
 
-  it('target reaching the site: precipitation colour, ❄ marker, snow sentence', async () => {
+  it('snow line reaching the site: precipitation colour, ❄ < site, snow sentence (#605)', async () => {
     const card = await mountCard(trendHass(T0), { title: 'Köniz', elevation: 1300 });
-    const { current, trend, currentIcon } = rows(card);
+    const { current, trend, currentIcon, trendIcon } = rows(card);
     expect(trend.querySelector('small')).toBeNull();
+    // The snowflake takes the arrow's place.
+    expect(trendIcon).toBeNull();
     expect(trend.querySelector('.wsc-zd-target').textContent.replace(/\s+/g, ' ').trim())
-      .toBe('❄ 1,586 m Thu 05:00');
+      .toBe('❄ < 1,300 m Thu 05:00');
     expect(trend.querySelector('.wsc-zd-target').getAttribute('style'))
       .toBe('color: rgba(132, 209, 253, 1.0)');
-    expect(titleOf(trend)).toContain(' · Snow down to Köniz 1,300 m from Thu 05:00');
+    expect(titleOf(trend)).toMatch(/^Snow down to Köniz 1,300 m from Thu 05:00 · Falls fast to 1,586 m/);
     expect(currentIcon).toBe('mdi:snowflake-thermometer');
-    expect(titleOf(current)).toBe('Snow line about 2,206 m (estimated), Köniz 1,300 m · far above you');
+    expect(titleOf(current)).toBe('Snow line about 2,210 m (estimated) · Zero-degree level 2,506 m · Köniz 1,300 m · far above you');
   });
 
   it('site tooltip numbers go through the HA number format, in metres', async () => {
@@ -713,13 +717,13 @@ describe('card: zero-degree trend and site state (#333)', () => {
       `${String(Math.round(Number(s.state))).replace(/\B(?=(\d{3})+$)/g, "'")} ${s.attributes.unit_of_measurement}`;
     const card = await mountCard(hass);
     expect(titleOf(rows(card).current))
-      .toBe("Snow line about 2'206 m (estimated), 619 m · far above you");
+      .toBe("Snow line about 2'210 m (estimated) · Zero-degree level 2'506 m · 619 m · far above you");
   });
 
   it('site state follows the elevation (sensor attribute, then HA)', async () => {
     let card = await mountCard(trendHass(T0, { attrs: { elevation: 2000 } }));
     expect(rows(card).currentIcon).toBe('mdi:snowflake-alert');
-    expect(titleOf(rows(card).current)).toBe('Snow line about 2,206 m (estimated), 2,000 m · just above you');
+    expect(titleOf(rows(card).current)).toBe('Snow line about 2,210 m (estimated) · Zero-degree level 2,506 m · 2,000 m · just above you');
     card.remove();
     vi.restoreAllMocks();
     card = await mountCard(trendHass(T0, { haElevation: 2300 }));

@@ -11,6 +11,15 @@
 
 import { getDateTimeFormat } from './utils/intl-cache.js';
 import type { Calendar } from './utils/time-zone.js';
+import {
+  kindNow,
+  nextEventKind,
+  precipKindIcon,
+  turnsSnowierAt,
+  type KindChange,
+  type KindNowInputs,
+  type PrecipKind,
+} from './precip-kind.js';
 
 /** 'station' = the card's own live rain rate said it is raining; the
  *  radar sensor was overruled (or absent). */
@@ -156,6 +165,81 @@ export function nextRainIcon(view: NextRainView): string {
     default:
       return 'mdi:weather-pouring';
   }
+}
+
+export interface NextRainKind {
+  /** Kind of the precipitation shown; null when unknown. */
+  kind: PrecipKind | null;
+  /** Only while it precipitates now: when it turns snowier. */
+  change: KindChange | null;
+}
+
+/** Rain, sleet or snow for a view (#603). Whether it precipitates stays
+ *  the view's call; this only says what. */
+export function nextRainKind(
+  view: NextRainView,
+  now: number,
+  inputs: Omit<KindNowInputs, 'now'>,
+): NextRainKind {
+  if (view.kind === 'now') {
+    const kind = kindNow({ ...inputs, now });
+    return { kind, change: turnsSnowierAt(inputs.hours, now, kind) };
+  }
+  if (view.kind === 'time') return { kind: nextEventKind(inputs.hours, view.at.getTime()), change: null };
+  // The countdown is rounded up to the minute; a minute's slack can't
+  // move the event into another forecast hour in any way that matters.
+  if (view.kind === 'minutes') return { kind: nextEventKind(inputs.hours, now + view.minutes * 60_000), change: null };
+  return { kind: null, change: null };
+}
+
+export interface NextRainKindStrings {
+  /** Keyed by PrecipKind. */
+  kind: Readonly<Record<PrecipKind, string>>;
+  /** Carries `{kind}` and `{time}`. */
+  turns_to: string;
+}
+
+export interface NextRainRow {
+  text: string;
+  icon: string;
+  title: string;
+  /** The "· <icon> ~19:00" segment; both '' without a change. */
+  changeIcon: string;
+  changeText: string;
+}
+
+/** Everything the row shows for a view and its kind. */
+export function nextRainRow(
+  view: NextRainView,
+  info: NextRainKind,
+  now: number,
+  language: string,
+  hour12: boolean | undefined,
+  strings: NextRainStrings & { source: (source: NextRainSource) => string },
+  kindStrings: NextRainKindStrings,
+  calendar: Calendar,
+): NextRainRow {
+  const text = formatNextRain(view, language, hour12, strings, calendar);
+  const icon = precipKindIcon(info.kind) ?? nextRainIcon(view);
+  let changeIcon = '';
+  let changeText = '';
+  if (info.change) {
+    changeIcon = precipKindIcon(info.change.kind) ?? '';
+    // An hourly model value: always approximate.
+    changeText = `~${formatClock(info.change.at, false, language, hour12, calendar.timeZone)}`;
+  }
+  const parts: string[] = [];
+  if (view.kind === 'none') parts.push(formatCheckedUntil(view, now, language, hour12, strings, calendar));
+  else if ('source' in view && view.source) parts.push(strings.source(view.source));
+  // Name the kind where it changes what the row shows: sleet / snow, or
+  // rain that is about to turn.
+  if (info.kind && (info.kind !== 'rain' || info.change)) parts.push(kindStrings.kind[info.kind]);
+  if (info.change) {
+    parts.push(kindStrings.turns_to
+      .replace('{kind}', kindStrings.kind[info.change.kind])
+      .replace('{time}', changeText));
+  }
+  return { text, icon, title: parts.filter(Boolean).join(' · '), changeIcon, changeText };
 }
 
 interface RegistryEntryLike {

@@ -1,6 +1,8 @@
 // Pure helpers for the sunshine-duration row: the overlay that fills
 // `sunshine` on the merged forecast array (entity, Open-Meteo, cloud-cover
-// estimate) and the lux derivation (Method B2) for the station past.
+// estimate) and the fixed-ratio lux method that
+// `condition_mapping.sunshine_lux_ratio` selects for the station past; the
+// calibrated estimate is in sunshine-beam.ts (ADR-0036).
 // Sources and precedence: ADR-0028.
 
 import { clearSkyLuxFactory } from './condition-classifier.js';
@@ -390,8 +392,8 @@ export interface DailyLuxSunshine {
   hours: number;
 }
 
-/** Sunshine hours per local day from illuminance samples (Method B2,
- *  #6/#66). An interval counts when lux / clearsky_lux at its start
+/** Sunshine hours per local day from illuminance samples with a fixed
+ *  ratio (`condition_mapping.sunshine_lux_ratio`). An interval counts when lux / clearsky_lux at its start
  *  (zero-order hold) is >= `threshold`. Intervals longer than
  *  `maxIntervalMs` are skipped, so a data gap is not one sunny interval.
  *  Samples are sorted here; malformed ones are dropped. */

@@ -64,7 +64,7 @@ jobs:
       # the list. Start with audit, switch to block once a few runs show the
       # full list (docs/agent-automation.md). Must stay the first step.
       - name: Harden the runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
           allowed-endpoints: >
@@ -109,6 +109,15 @@ jobs:
         if: steps.token.outputs.present == 'true'
         with:
           node-version: "22"
+      # Installed before the agent starts: its own call is refused as soon as it
+      # is spelled differently from the allowlist (`pip install -q ...`). Carries
+      # on after a failure, so an issue about a broken dependency can be worked.
+      - name: Install dependencies
+        if: steps.token.outputs.present == 'true'
+        continue-on-error: true
+        run: |
+          npm ci --no-audit --no-fund
+
       - name: Pick model
         id: model
         if: steps.token.outputs.present == 'true'
@@ -159,8 +168,10 @@ jobs:
               after your first commit (`gh pr create --draft`, linking
               `Closes #${{ env.ISSUE }}`). A run can end at any turn; what is
               not pushed is lost.
+            - The dependencies are already installed. Run `npm ci`
+              again only after you changed them.
             - Implement the issue, add/update tests, and make the checks pass:
-              `npm ci`, then `npm run build` (lint + typecheck + vitest +
+              `npm run build` (lint + typecheck + vitest +
               rollup), `npm run depcheck` (module boundaries) and
               `npm run coverage` (coverage floor). Never commit `dist/`: it
               is gitignored and built only in the release job (ADR-0032).

@@ -75,10 +75,11 @@ something:
 | Egress | harden-runner logs (mode `audit`) or blocks (mode `block`) outbound connections. | first step of each agent job |
 | Pinned actions | Every `uses:` is a full commit SHA; Dependabot bumps it after a 7-day cooldown (not for claude-code-action, whose updates are security fixes). | all workflows, `dependabot.yml` |
 | Reviewer reads CI | The reviewer never runs the PR's tests or scripts (the PR could change them, and the job holds secrets); CI runs them without secrets. | `claude-review.yml` |
-| Sensitive paths | A PR touching `.github/`, `.claude/`, `scripts/`, `docs/adr/`, `AGENTS.md`, `CLAUDE.md`, `package*.json`, `hacs.json`, `tests-e2e/snapshots/`, `perf-baseline.json` or a gate config (`vitest`, `eslint`, `dependency-cruiser`, `playwright`, `rollup`, `tsconfig`) is never auto-merged, whatever the model decided. | `SENSITIVE` and last steps of `claude-review.yml` |
+| Sensitive paths | A PR touching `.github/`, `.claude/`, `scripts/`, `docs/adr/`, `AGENTS.md` or dependency files needs the approval of a separate read-only guard run before anything can merge. If the guard objects or fails, the owner decides. | `claude-review.yml` |
 
-The action restores `.claude/` from the base branch on pull requests, so a
-PR cannot switch off the settings or the hook.
+The guard and the merge step run from the default branch, and the reviewer
+checks a PR out only after the guard approved its hooks and settings, so a PR
+cannot switch them off.
 
 **About the `workflows` permission:** the official Claude GitHub App is
 installed with Workflows read/write, and a token obtained in a January 2026
@@ -159,15 +160,27 @@ most 3 rounds**; CI re-runs on its pushes) but **never `src/`**: the
 reviewer cannot run the build or the tests, so for a code problem it
 comments the exact fix and holds. Then either:
 
-- **auto-merges** (`gh pr merge --auto --squash`) when green and solid, or
+- **releases it for auto-merge** when green and solid (it cannot merge
+  itself, the last step does), or
 - **holds for you** when the change needs a human decision or a live
   check, when the PR or its issue carries **`needs-verification`**, or when
   it could not make the change solid — it labels the PR
   `needs-verification` and comments exactly what to check.
 
-Whatever the model decided, a PR that touches sensitive paths or carries a
-`## Human-only change` is then held with `needs-verification`. Other PRs, including `src/` changes, auto-merge
-when CI is green and the reviewer finds them solid. A review run
+**The guard comes first.** A PR that touches sensitive paths (CI, agent
+config, conventions, ADRs, dependencies) is judged by a separate guard run
+**before** the reviewer may merge. It works from the default branch, read-only,
+and answers one question: may these files change like this without asking the
+owner? If it approves, the PR goes its normal way. If it objects, or returns no
+verdict, the reviewer does not start, the PR gets `needs-verification`, and the
+owner gets a comment that explains the problem in plain German, with the
+technical details folded below it (comments to the owner are the one exception
+to English). A PR with that label or a `## Human-only change` is not reviewed
+until the label is removed and the review re-run. The reviewer only returns a
+decision; a last step compares the guarded files again and merges exactly that
+commit.
+
+A review run
 that dies (turn limit, error) labels the PR too, instead of leaving it
 open without a label. After that the job waits for the required checks; if
 one fails after auto-merge was armed, the PR gets `needs-verification` and

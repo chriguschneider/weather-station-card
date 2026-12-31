@@ -29,6 +29,8 @@ export default {
         'src/forecast-utils.ts',
         'src/sunshine-source.ts',
         'src/sunshine-beam.ts',
+        'src/sunshine-check.ts',
+        'src/render/source-lines.ts',
         'src/openmeteo-source.ts',
         // chart/plugins.ts is now a barrel re-export (#57); the
         // actual plugin code lives in chart/plugins/*.ts.
@@ -71,6 +73,9 @@ export default {
         'src/sources-popup.ts',
         'src/popup-shell.ts',
         'src/precip-probability.ts',
+        'src/precip-kind.ts',
+        'src/precip-shares.ts',
+        'src/chart/plugins/precip-pattern.ts',
         'src/weather-code-map.ts',
         'src/editor/toggle-pills.ts',
         'src/editor/render-live-panel.ts',

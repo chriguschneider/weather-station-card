@@ -60,6 +60,20 @@ describe('sunshineSourceInfo', () => {
     });
   });
 
+  it('does not name Open-Meteo when `forecast.openmeteo: false` switched it off', () => {
+    const base = config();
+    const r = info({
+      config: { ...base, forecast: { ...base.forecast, openmeteo: false } },
+      state: { method: 'beam', usable: false, reason: 'implausible' },
+    });
+    expect(r).toEqual({
+      text: 'Garden light cannot be used: its readings do not look like outdoor light',
+      entityId: 'sensor.lux',
+      fallback: false,
+      problem: true,
+    });
+  });
+
   it('adds the totals and the problem look on low and high', () => {
     const r = info({ check: LOW });
     expect(r.text).toBe('Station · estimated from illuminance · Garden light');

@@ -12,7 +12,7 @@ import { isDarkColor, lightenColor, resolveTemp2Color } from '../format-utils.js
 import { resolveCssVar } from '../utils/resolve-css-var.js';
 import { getThemeTokens } from '../utils/theme-tokens.js';
 import { sunshineFractions } from '../sunshine-source.js';
-import { buildChart, precipCeiling, type UplotChart } from './draw.js';
+import { barLayout, buildChart, precipCeiling, type UplotChart } from './draw.js';
 import { coerceNumeric, coerceNumericSeries } from './sanitize.js';
 import { CANONICAL_UNIT, fromCanonical } from '../utils/units.js';
 import type { DisplayUnits } from '../display-units.js';
@@ -21,6 +21,7 @@ import {
   createSeparatorPlugin,
   createDailyTickLabelsPlugin,
   createPrecipLabelPlugin,
+  createPrecipPatternPlugin,
   createSunshineLabelPlugin,
   createTempLabelsPlugin,
   type ChartPlugin,
@@ -274,6 +275,7 @@ interface BuildPluginsArgs {
   precipPerBarColor: string[];
   precipColor: string;
   showSunshineLabels: boolean;
+  showSunshine: boolean;
   sunshineColor: string;
   sunshinePerBarColor: string[];
   temp1Color: string;
@@ -291,10 +293,15 @@ function buildPlugins(args: BuildPluginsArgs): ChartPlugin[] {
     textColor, backgroundColor, chartTextColor,
     isHourly, doubledToday, sunshineLabelBand,
     precipUnit, precipUnitId, precipPerBarColor, precipColor,
-    showSunshineLabels, sunshineColor, sunshinePerBarColor,
+    showSunshineLabels, showSunshine, sunshineColor, sunshinePerBarColor,
     temp1Color, temp2Color,
   } = args;
 
+  // Precip is the first bar series; the sunshine bar makes it a group of two.
+  const precipPatternPlugin = createPrecipPatternPlugin({
+    data,
+    ...barLayout((config.forecast.precip_bar_size as number) / 100, showSunshine ? 2 : 1, 0),
+  });
   const dailyTickLabelsPlugin = createDailyTickLabelsPlugin({
     config, language, calendar, data, textColor, style, stationCount, doubledToday,
     sunshineLabelBand,
@@ -308,8 +315,9 @@ function buildPlugins(args: BuildPluginsArgs): ChartPlugin[] {
   const fcType = config.forecast.type;
   const skipSeparator = fcType === 'today' || fcType === 'hourly';
   const plugins: ChartPlugin[] = skipSeparator
-    ? [dailyTickLabelsPlugin, precipLabelPlugin]
+    ? [precipPatternPlugin, dailyTickLabelsPlugin, precipLabelPlugin]
     : [
+      precipPatternPlugin,
       createSeparatorPlugin({
         stationCount, forecastCount, style, dividerColor,
         mode: isHourly ? 'hourly' : 'daily',
@@ -462,7 +470,7 @@ function composeChart(inputs: ChartInputs, phase: { current: 'compute' | 'init' 
     textColor, backgroundColor, chartTextColor: chart_text_color,
     isHourly, doubledToday, sunshineLabelBand,
     precipUnit, precipUnitId: displayUnits.precipitation, precipPerBarColor, precipColor,
-    showSunshineLabels, sunshineColor, sunshinePerBarColor,
+    showSunshineLabels, showSunshine, sunshineColor, sunshinePerBarColor,
     temp1Color, temp2Color,
   });
 

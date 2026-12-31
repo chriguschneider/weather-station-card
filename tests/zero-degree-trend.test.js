@@ -7,6 +7,8 @@ import {
   reachesSite,
   resolveElevation,
   snowLine,
+  snowLineRisesAboveSiteAt,
+  snowReachesSiteAt,
   siteStateIcon,
   zeroDegreeTrendIcon,
 } from '../src/zero-degree-trend.js';
@@ -187,5 +189,36 @@ describe('resolveElevation', () => {
     expect(resolveElevation({}, [], null)).toBeUndefined();
     expect(resolveElevation({ elevation: NaN }, [], { config: { elevation: '12.5' } })).toBe(12.5);
     expect(resolveElevation({ elevation: {} }, [], { config: { elevation: '  ' } })).toBeUndefined();
+  });
+});
+
+// Steps 1 and 2 of the snow-line-next row (#605). Site 581 m: the snow
+// line reaches it at a zero-degree level of 881 m or lower.
+describe('snowReachesSiteAt / snowLineRisesAboveSiteAt (#605)', () => {
+  const T0 = ms('2026-12-31T09:00:00Z');
+  const curveOf = (levels) => levels.map((level, i) => ({ t: T0 + i * H, level }));
+  const always = () => true;
+
+  it('step 1: first point from now at or below the site with precipitation', () => {
+    const curve = curveOf([900, 881, 870, 860]);
+    expect(snowReachesSiteAt(curve, T0, 581, always)).toBe(curve[1]);
+    expect(snowReachesSiteAt(curve, T0, 581, (t) => t >= T0 + 3 * H)).toBe(curve[3]);
+    expect(snowReachesSiteAt(curve, T0, 581, () => false)).toBeNull();
+    // A point before now does not count; the point at now does.
+    expect(snowReachesSiteAt(curveOf([800, 900]), T0 + 1, 581, always)).toBeNull();
+    expect(snowReachesSiteAt(curveOf([800, 900]), T0, 581, always)?.level).toBe(800);
+  });
+
+  it('step 2: three points in a row above the site, or to the end of the curve', () => {
+    const curve = curveOf([800, 950, 800, 950, 950, 950, 800]);
+    expect(snowLineRisesAboveSiteAt(curve, T0, 581)).toBe(curve[3]);
+    // Only after now: the point at now is the current level, not a rise.
+    expect(snowLineRisesAboveSiteAt(curveOf([950, 950, 950, 800]), T0, 581)).toBeNull();
+    // Fewer than three hours left: the run to the end counts.
+    const tail = curveOf([800, 800, 800, 950, 950]);
+    expect(snowLineRisesAboveSiteAt(tail, T0, 581)).toBe(tail[3]);
+    expect(snowLineRisesAboveSiteAt(curveOf([800, 950, 800]), T0, 581)).toBeNull();
+    // 881 m puts the snow line exactly at the site: not above it.
+    expect(snowLineRisesAboveSiteAt(curveOf([800, 881, 881, 881]), T0, 581)).toBeNull();
   });
 });

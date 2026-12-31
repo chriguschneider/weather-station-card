@@ -42,6 +42,47 @@ each other directly, so any part can be swapped or left out.
 | Nothing in sight | `No rain` (hover to see how far the forecast was checked) | closed umbrella |
 
 The tooltip names which source answered, so a forecast time is never
-mistaken for a radar observation. Any other timestamp sensor works in
+mistaken for a radar observation.
+
+## Rain, sleet or snow
+
+The row also tells you what falls. When it is rain, the row looks as
+above. Sleet and snow get their own icon, and the tooltip names the
+kind (and the time of a change, if one is shown).
+
+| Situation | Row |
+| --- | --- |
+| Raining, no snow ahead | rain icon, `Now` |
+| Raining, sleet or snow later | rain icon, `Now · <sleet/snow icon> ~19:00` |
+| Sleet falling, snow later | sleet icon, `Now · <snow icon> ~23:00` |
+| Snowing | snow icon, `Now` |
+| Dry, sleet or snow comes next | sleet/snow icon, `~23:00` or the radar countdown |
+| Dry, rain comes next, or nothing in sight | as above |
+
+How the kind is decided:
+
+- **Right now.** The forecast symbol comes first: the hourly forecast
+  for the current hour decides, then the weather entity's current
+  condition. This is the same rule that announces a coming change, so
+  the row never contradicts itself. Only when neither says anything does
+  your station's temperature decide: above 3 °C it is rain, at or below
+  0 °C snow, sleet in between. These are the same thresholds the card
+  uses for its own weather icon, so `condition_mapping.snow_max_c` and
+  `snow_rain_max_c` change them too. Without a temperature sensor it is
+  rain.
+- **Next event.** The forecast hour that holds the time the sensor
+  reports. If that hour says nothing, the icon stays as before.
+- **Turns to sleet or snow.** Only while it is precipitating: the first
+  forecast hour within the next 24 h that is snowier than now, with at
+  least 0.1 mm and a chance of at least 50 % (the same thresholds
+  MeteoSwiss Radar uses for its forecast). A forecast without a chance
+  of precipitation is judged on the amount alone. The time is an hourly
+  model value, so it always carries `~`.
+
+The hours come from the `weather_entity` of the card. In the hourly and
+today view the card already has them. In the daily view, the card opens
+a second, hourly forecast subscription for this row, only while the row
+is shown and the entity offers an hourly forecast. Without hourly
+forecasts the row still works, it just has no hour to read. Any other timestamp sensor works in
 the same slot. See `sensors.next_rain` and `show_next_rain` in
 [CONFIGURATION.md](CONFIGURATION.md).

@@ -47,7 +47,7 @@ jobs:
       # the list. Start with audit, switch to block once a few runs show the
       # full list (docs/agent-automation.md). Must stay the first step.
       - name: Harden the runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
           allowed-endpoints: >
@@ -90,6 +90,15 @@ jobs:
         if: steps.token.outputs.present == 'true'
         with:
           node-version: "22"
+      # Installed before the agent starts: its own call is refused as soon as it
+      # is spelled differently from the allowlist (`pip install -q ...`). Carries
+      # on after a failure, so an issue about a broken dependency can be worked.
+      - name: Install dependencies
+        if: steps.token.outputs.present == 'true'
+        continue-on-error: true
+        run: |
+          npm ci --no-audit --no-fund
+
       - name: Pick model from issue labels
         id: model
         if: steps.token.outputs.present == 'true'
@@ -113,7 +122,7 @@ jobs:
             --max-turns 60
             --permission-mode dontAsk
             --allowedTools "Read,Glob,Grep,Edit,Write,TodoWrite,Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show*),Bash(git switch*),Bash(git checkout*),Bash(git branch*),Bash(git add*),Bash(git commit*),Bash(git push*),Bash(git rm*),Bash(git mv*),Bash(git restore*),Bash(git fetch*),Bash(git rev-parse*),Bash(ls*),Bash(cd *),Bash(gh issue view*),Bash(gh issue comment*),Bash(gh pr create*),Bash(gh pr view*),Bash(gh pr diff*),Bash(gh pr checks*),Bash(gh pr comment*),Bash(gh pr edit*),Bash(gh pr list*),Bash(npm ci*),Bash(npm install*),Bash(npm run lint*),Bash(npm run typecheck*),Bash(npm run depcheck*),Bash(npm run coverage*),Bash(npm run rollup*),Bash(npm run build*),Bash(npm test*),Bash(npx vitest*),Bash(npm audit*),Bash(grep*),Bash(rg*),Bash(find*),Bash(head*),Bash(tail*),Bash(wc*),Bash(cat*),Bash(sed*),Bash(awk*),Bash(sort*),Bash(uniq*),Bash(diff*),Bash(jq*),Bash(mkdir*),Bash(cp*),Bash(mv*),Bash(touch*),Bash(echo*),Bash(printf*),Bash(node *),Bash(npx tsc*),Bash(npx eslint*),Bash(npm run *),Bash(git merge*),Bash(git pull*),Bash(gh pr ready*),Bash(/home/runner/work/_actions/anthropics/claude-code-action/*)"
-            --append-system-prompt "Unattended run with a Bash allowlist: every command of a chain is checked on its own; command substitution ($(...), backticks), heredocs and shell loops never match and are refused. Commit with git commit -F <file> (write the message with the Write tool first), PR/comment texts via --body-file, bulk edits via one script or the Edit tool. A refused call is never a reason to stop: use the allowed equivalent."
+            --append-system-prompt "The repo's dependencies are already installed; install again only after changing them. Unattended run with a Bash allowlist: every command of a chain is checked on its own; command substitution ($(...), backticks), heredocs and shell loops never match and are refused. Commit with git commit -F <file> (write the message with the Write tool first), PR/comment texts via --body-file, bulk edits via one script or the Edit tool. A refused call is never a reason to stop: use the allowed equivalent."
 
       # The mention flow has no leftover handling; at least make a refused
       # call visible in the log and the job summary instead of only in the

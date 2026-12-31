@@ -8,6 +8,7 @@ import {
   clearSkyNoonLux,
   clearSkyLuxAt,
   clearSkyLuxFactory,
+  conditionThresholds,
   type ClassifyInputs,
   type ConditionThresholdOverrides,
 } from './condition-classifier.js';
@@ -33,6 +34,7 @@ import { parseNumericSafe } from './utils/numeric.js';
 import { dedupeRequest } from './utils/shared-requests.js';
 import { safeLocalStorage } from './utils/safe-storage.js';
 import { HOUR_MS, serverCalendar, type Calendar } from './utils/time-zone.js';
+import { stationDayShares, type PrecipShares, type StationHour } from './precip-shares.js';
 
 // Long enough to absorb staggered card mounts and drifting poll timers,
 // short enough that a manual dashboard refresh still fetches fresh buckets.
@@ -725,8 +727,8 @@ export class MeasuredDataSource {
       daily[eid] = reduceHourlyToDays(series, this.calendar);
     }
 
-    // Illuminance sensor without `sensors.sunshine_duration`: derive sunshine
-    // from the lux / clear-sky-lux ratio. Null when inapplicable.
+    // Illuminance sensor without `sensors.sunshine_duration`: estimate the
+    // sunshine from it (ADR-0036). Null when inapplicable or not usable.
     const luxByDate = await this._fetchLuxSunshine(sensors, dayStart, this.calendar.addDays(todayStart, 1));
     // A sunshine counter (utility meter) resets at the server's midnight.
     const serverCal = serverCalendar(this.hass);
@@ -742,7 +744,80 @@ export class MeasuredDataSource {
       ? sunshineServerDayLast(sunshineSeries, serverCal, now)
       : null;
 
-    return this._buildForecast(daily, sensors, dayStart, days, luxByDate, sunshineByDate, sunshineServerLast);
+    const sharesByDate = this._precipSharesByDay(stats, sensors, start, hours);
+    const out = this._buildForecast(daily, sensors, dayStart, days, luxByDate, sunshineByDate, sunshineServerLast);
+    if (sharesByDate) {
+      for (const e of out) {
+        e.precip_shares = sharesByDate.get(this.calendar.dayKey(new Date(e.datetime))) ?? { rain: 1, sleet: 0, snow: 0 };
+      }
+    }
+    return out;
+  }
+
+  /** Recorder buckets per entity, keyed by hour start. */
+  private _indexByHour(stats: StatsResponse): Record<string, BucketMap> {
+    const byHour: Record<string, BucketMap> = {};
+    for (const [eid, series] of Object.entries(stats || {})) {
+      const m: BucketMap = new Map();
+      for (const entry of series ?? []) {
+        m.set(this.calendar.startOfHour(new Date(entry.start)).getTime(), entry);
+      }
+      byHour[eid] = m;
+    }
+    return byHour;
+  }
+
+  /** One hour's precipitation in the sensor's unit, as the hourly view
+   *  counts it: the bucket by `state_class`, and for the last (partial)
+   *  hour without a bucket the live state against the previous max. */
+  private _hourPrecipitation(eid: string, map: BucketMap | undefined, hourKey: number, isLastHour: boolean): number | null {
+    let precipitation = bucketPrecipitation(map, hourKey, hourKey - HOUR_MS);
+    if (isLastHour && precipitation == null) {
+      // Treat the live state as a synthetic "current.max" for the
+      // in-progress hour and diff against the previous hour's max.
+      const live = this._liveNumber(eid);
+      const prev = map ? map.get(hourKey - HOUR_MS) : null;
+      if (live != null && prev?.max != null) {
+        const delta = live - prev.max;
+        precipitation = delta >= 0 ? delta : live;
+      }
+    }
+    return precipitation;
+  }
+
+  /** Rain / sleet / snow shares of each card day's precipitation from the
+   *  same hourly statistics (#604): each hour's amount by that hour's mean
+   *  station temperature. Null without a precipitation sensor. */
+  private _precipSharesByDay(
+    stats: StatsResponse,
+    sensors: SensorMap,
+    start: Date,
+    hours: number,
+  ): Map<string, PrecipShares> | null {
+    if (!sensors.precipitation) return null;
+    const byHour = this._indexByHour(stats);
+    const units = this._stationUnits(sensors);
+    const precipUnit = depthUnitId(units.precipitation);
+    const tempMap = sensors.temperature ? byHour[sensors.temperature] : undefined;
+    const days = new Map<string, StationHour[]>();
+    for (let i = 1; i <= hours; i++) {
+      const hourStart = new Date(start.getTime() + i * HOUR_MS);
+      const hourKey = this.calendar.startOfHour(hourStart).getTime();
+      const raw = this._hourPrecipitation(sensors.precipitation, byHour[sensors.precipitation], hourKey, i === hours);
+      const mm = toCanonical('precipitation', raw, precipUnit);
+      if (mm === null) continue;
+      // The open hour reads the live temperature, as the hourly view does.
+      const tempMean = tempMap?.get(hourKey)?.mean ?? (i === hours ? this._liveNumber(sensors.temperature) : null);
+      const tempC = toCanonical('temperature', tempMean, units.temperature);
+      const key = this.calendar.dayKey(hourStart);
+      const list = days.get(key);
+      if (list) list.push({ mm, tempC });
+      else days.set(key, [{ mm, tempC }]);
+    }
+    const thresholds = conditionThresholds(this.config.condition_mapping ?? {});
+    const out = new Map<string, PrecipShares>();
+    for (const [key, list] of days) out.set(key, stationDayShares(list, thresholds));
+    return out;
   }
 
   /** Window boundaries are hour-/midnight-aligned, so sibling cards with
@@ -1144,14 +1219,7 @@ export class MeasuredDataSource {
     start: Date,
     hours: number,
   ): ForecastEntry[] {
-    const byHour: Record<string, BucketMap> = {};
-    for (const [eid, series] of Object.entries(stats || {})) {
-      const m: BucketMap = new Map();
-      for (const entry of series ?? []) {
-        m.set(this.calendar.startOfHour(new Date(entry.start)).getTime(), entry);
-      }
-      byHour[eid] = m;
-    }
+    const byHour = this._indexByHour(stats);
 
     // The factory precomputes lat/lon trig and caches declination per day.
     const loc = resolveLocation(this.config, this.hass);
@@ -1166,7 +1234,6 @@ export class MeasuredDataSource {
     for (let i = 1; i <= hours; i++) {
       const hourStart = new Date(start.getTime() + i * HOUR_MS);
       const hourKey = hourMs(hourStart);
-      const prevKey = hourKey - HOUR_MS;
       const isLastHour = i === hours;
 
       const at = (eid: string | undefined, field: keyof StatBucket): number | null => {
@@ -1204,21 +1271,10 @@ export class MeasuredDataSource {
         tempMin ??= tempMean;
       }
 
-      let precipitation = sensors.precipitation
-        ? bucketPrecipitation(byHour[sensors.precipitation], hourKey, prevKey)
+      const precipitation = sensors.precipitation
+        ? this._hourPrecipitation(sensors.precipitation, byHour[sensors.precipitation], hourKey, isLastHour)
         : null;
-      if (isLastHour && precipitation == null && sensors.precipitation) {
-        // Treat the live state as a synthetic "current.max" for the
-        // in-progress hour and diff against the previous hour's max.
-        const live = this._liveNumber(sensors.precipitation);
-        const map = byHour[sensors.precipitation];
-        const prev = map ? map.get(prevKey) : null;
-        if (live != null && prev?.max != null) {
-          const delta = live - prev.max;
-          precipitation = delta >= 0 ? delta : live;
-        }
-      }
-      // The fallbacks above work in the sensor's unit (ADR-0035).
+      // The fallbacks in _hourPrecipitation work in the sensor's unit (ADR-0035).
       const precipMm = toCanonical('precipitation', precipitation, precipUnit);
 
       out.push({

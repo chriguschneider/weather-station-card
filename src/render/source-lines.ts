@@ -181,7 +181,7 @@ export interface SunshineSourceInputs {
   config: {
     show_station?: unknown;
     sensors?: { illuminance?: string; sunshine_duration?: string } | null;
-    forecast?: { type?: string; show_sunshine?: unknown } | null;
+    forecast?: { type?: string; show_sunshine?: unknown; openmeteo?: unknown } | null;
   };
   /** Illuminance estimate state of the daily fetch (ADR-0036). */
   state: IlluminanceSunshineState | null;
@@ -211,10 +211,13 @@ export function sunshineSourceInfo(inputs: SunshineSourceInputs): SunshineSource
   if (!state.usable) {
     if (!state.reason) return null;
     const why = str(`sunshine_reason_${state.reason.replace(/-/g, '_')}`);
+    const unusable = str('sunshine_illuminance_unusable').replace('{entity}', name).replace('{reason}', why);
+    // With the master switch off nothing fills in for the sensor.
+    const fallback = fc.openmeteo !== false;
     return {
-      text: `Open-Meteo · ${str('sunshine_illuminance_unusable').replace('{entity}', name).replace('{reason}', why)}`,
+      text: fallback ? `Open-Meteo · ${unusable}` : unusable,
       entityId: id,
-      fallback: true,
+      fallback,
       problem: true,
     };
   }

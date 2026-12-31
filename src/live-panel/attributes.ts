@@ -46,7 +46,8 @@ export function renderAttributeLine(ctx: LivePanelCtx, token: AttributeToken, d:
       return climateRowZeroDegree48h(ctx, v.zero_degree_48h_level, v.zero_degree_48h_unit,
         v.zero_degree_48h_change, v.zero_degree_48h_at, v.zero_degree_level);
     case 'next_rain':
-      return climateRowNextRain(ctx, v.next_rain_text, v.next_rain_icon, v.next_rain_title);
+      return climateRowNextRain(ctx, v.next_rain_text, v.next_rain_icon, v.next_rain_title,
+        v.next_rain_change_icon, v.next_rain_change_text);
     case 'uv_illuminance':
       return sunRowSunStrength(ctx, true, true, v.uv_index, v.illuminance, d.lat, d.lon);
     case 'uv_index':

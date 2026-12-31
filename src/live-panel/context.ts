@@ -4,6 +4,7 @@
 
 import type { Calendar } from '../utils/time-zone.js';
 import type { ZeroDegreePoint } from '../zero-degree-popup.js';
+import type { HourlyEntryLike } from '../precip-kind.js';
 import { getNumberFormat } from '../utils/intl-cache.js';
 import { parseNumericSafe } from '../utils/numeric.js';
 import { displayNumber, type DisplayQuantity, type DisplayUnits } from '../display-units.js';
@@ -55,9 +56,15 @@ export interface LiveValues {
   zero_degree_48h_change?: number;
   zero_degree_48h_at?: string;
   zero_degree_curve?: ZeroDegreePoint[] | null;
+  /** The hourly forecast: does an hour the snow line reaches the site
+   *  bring precipitation (#605)? */
+  zero_degree_hours?: ReadonlyArray<HourlyEntryLike>;
   next_rain_text?: string;
   next_rain_icon?: string;
   next_rain_title?: string;
+  /** Icon and `~19:00` of the turn to sleet / snow; '' without one. */
+  next_rain_change_icon?: string;
+  next_rain_change_text?: string;
   pressureDelta3h?: number | null;
 }
 

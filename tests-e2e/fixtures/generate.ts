@@ -171,12 +171,25 @@ function buildDailyStats({ days, includeToday = true }: DailyStatsOpts): Record<
 
 interface HourlyStatsOpts {
   hours: number;
+  /** Cold days around 0 °C so the measured rain splits into rain,
+   *  sleet and snow (#604). */
+  wintry?: boolean;
 }
+
+// Daily mean of the wintry station temperature, cycled by day of month:
+// with a ±3 °C diurnal swing the 06 h drizzle and the 11–13 h shower
+// land on different sides of the sleet band (0 / 3 °C, the classifier's
+// snow defaults).
+const WINTRY_MEANS = [5, 2, -2, 1];
+
+// Precipitation kinds of the wintry hourly forecast, cycled per hour so
+// every forecast day mixes rain, sleet and snow.
+const WINTRY_CONDITIONS = ['rainy', 'snowy-rainy', 'snowy'];
 
 /** Build hourly aggregates for every sensor. Same metric shapes as
  *  daily but shorter periodicity and a precipitation counter that
  *  jumps at a fixed phase so a few hours have rainfall visible. */
-function buildHourlyStats({ hours }: HourlyStatsOpts): Record<string, RecorderStatBucket[]> {
+function buildHourlyStats({ hours, wintry = false }: HourlyStatsOpts): Record<string, RecorderStatBucket[]> {
   const today = todayAnchor();
   // Window ends at next-full-hour exclusive. Live HA rounds up; we
   // mirror that here so the data-source's start-time math lines up.
@@ -236,7 +249,9 @@ function buildHourlyStats({ hours }: HourlyStatsOpts): Record<string, RecorderSt
       const bucket: RecorderStatBucket = { start: bucketStart.toISOString() };
       switch (key) {
         case 'temperature': {
-          const t = tempAt(hour);
+          const t = wintry
+            ? round1(WINTRY_MEANS[bucketStart.getDate() % WINTRY_MEANS.length] + 3 * Math.sin((hour - 9) * Math.PI / 12))
+            : tempAt(hour);
           bucket.mean = t;
           bucket.max = t + 1;
           bucket.min = t - 1;
@@ -279,9 +294,11 @@ function buildHourlyStats({ hours }: HourlyStatsOpts): Record<string, RecorderSt
 /** Build weather/subscribe_forecast daily payload. Weather conditions
  *  cycle through a small palette so the tick-icon row isn't
  *  monotonous. */
-function buildDailyForecast(days: number): Array<Record<string, unknown>> {
+function buildDailyForecast(days: number, wintry = false): Array<Record<string, unknown>> {
   const today = todayAnchor();
-  const conditions = ['sunny', 'partlycloudy', 'cloudy', 'rainy', 'partlycloudy', 'sunny', 'cloudy'];
+  const conditions = wintry
+    ? ['snowy-rainy', 'partlycloudy', 'snowy', 'rainy', 'partlycloudy', 'snowy-rainy', 'snowy']
+    : ['sunny', 'partlycloudy', 'cloudy', 'rainy', 'partlycloudy', 'sunny', 'cloudy'];
   const round1 = (v: number): number => Math.round(v * 10) / 10;
   return Array.from({ length: days }, (_v, i) => {
     // Anchor daily-forecast entries at local noon, not midnight. A daily
@@ -310,7 +327,7 @@ function buildDailyForecast(days: number): Array<Record<string, unknown>> {
 }
 
 /** Build weather/subscribe_forecast hourly payload. */
-function buildHourlyForecast(hours: number, opts: { withTemplow?: boolean } = {}): Array<Record<string, unknown>> {
+function buildHourlyForecast(hours: number, opts: { withTemplow?: boolean; wintry?: boolean } = {}): Array<Record<string, unknown>> {
   const today = todayAnchor();
   // Future hours start at "now" (rounded to hour). For deterministic
   // baselines we anchor at fixture-day 14:00 (matching the harness's
@@ -329,14 +346,17 @@ function buildHourlyForecast(hours: number, opts: { withTemplow?: boolean } = {}
     const date = new Date(start.getTime() + i * HOUR_MS);
     const hr = date.getHours();
     const isDay = hr >= 7 && hr <= 19;
-    const t = tempAt(hr);
+    const t = opts.wintry ? round1(tempAt(hr) - 13) : tempAt(hr);
+    const wet = hr >= 14 && hr <= 17;
+    let condition = isDay ? (i % 4 === 0 ? 'rainy' : 'partlycloudy') : 'clear-night';
+    if (opts.wintry && wet) condition = WINTRY_CONDITIONS[(date.getDate() + hr) % WINTRY_CONDITIONS.length];
     const entry: Record<string, unknown> = {
       datetime: date.toISOString(),
       temperature: t,
-      precipitation: (hr >= 14 && hr <= 17) ? 0.5 : 0,
+      precipitation: wet ? 0.5 : 0,
       wind_speed: windAt(hr),
       wind_bearing: 180,
-      condition: isDay ? (i % 4 === 0 ? 'rainy' : 'partlycloudy') : 'clear-night',
+      condition,
       humidity: 70,
       pressure: 1015,
     };
@@ -476,6 +496,9 @@ interface FullFixtureOpts {
    *  per bucket (mirrors meteoswiss / openmeteo-hourly providers).
    *  The chart then renders two temperature lines instead of one. */
   forecastWithTemplow?: boolean;
+  /** True → temperatures around 0 °C and rain / sleet / snow symbols,
+   *  for the precipitation-pattern baselines (#604). */
+  wintry?: boolean;
 }
 
 /** One-call composition for the common case: 7-day daily + 168-hour
@@ -493,9 +516,9 @@ export function buildFullFixture(opts: FullFixtureOpts = {}): FixtureBag {
     },
     states: buildLiveStates(),
     recorderDaily: buildDailyStats({ days }),
-    recorderHourly: buildHourlyStats({ hours }),
-    forecastDaily: buildDailyForecast(days),
-    forecastHourly: buildHourlyForecast(forecastHours, { withTemplow: opts.forecastWithTemplow }),
+    recorderHourly: buildHourlyStats({ hours, wintry: opts.wintry }),
+    forecastDaily: buildDailyForecast(days, opts.wintry),
+    forecastHourly: buildHourlyForecast(forecastHours, { withTemplow: opts.forecastWithTemplow, wintry: opts.wintry }),
     luxHistory: buildLuxHistory(days),
     luxCalibration: buildLuxCalibration(),
   };
