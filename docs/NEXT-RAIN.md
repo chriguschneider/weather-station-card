@@ -81,8 +81,10 @@ How the kind is decided:
 
 The hours come from the `weather_entity` of the card. In the hourly and
 today view the card already has them. In the daily view, the card opens
-a second, hourly forecast subscription for this row, only while the row
-is shown and the entity offers an hourly forecast. Without hourly
+a second, hourly forecast subscription when the entity offers an hourly
+forecast and something needs it: this row, the snow-line row
+(`zero_degree_level_48h`) or the forecast days' rain, sleet and snow in
+the precipitation bars. The same subscription serves all three. Without hourly
 forecasts the row still works, it just has no hour to read. Any other timestamp sensor works in
 the same slot. See `sensors.next_rain` and `show_next_rain` in
 [CONFIGURATION.md](CONFIGURATION.md).

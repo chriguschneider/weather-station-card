@@ -119,7 +119,8 @@ export function formatLevel(level: number, opts: ZeroDegreeFormatOpts, withUnit 
   return withUnit && opts.unit ? `${n} ${opts.unit}` : n;
 }
 
-/** Lowest point within `hours` of the curve start (the row's 48 h figure). */
+/** Lowest point within `hours` of the curve start (the footer's
+ *  "48 h:" minimum, the window the 48 h sensor reports). */
 export function findWindowMinimum(curve: readonly ZeroDegreePoint[], hours: number): ZeroDegreePoint | null {
   if (!curve.length) return null;
   const end = curve[0].t + hours * 3_600_000;

@@ -107,7 +107,8 @@ export class DataSourceController implements ReactiveController {
   private _measuredUnsub: (() => void) | null = null;
   private _forecastUnsub: (() => void) | null = null;
   // Second, hourly subscription in the daily view for the next-rain row
-  // (#603) and the forecast bars' rain / sleet / snow shares (#604).
+  // (#603), the forecast bars' rain / sleet / snow shares (#604) and the
+  // snow-line row (#605).
   // Never feeds the chart data or its caches.
   private _hourlySource: ForecastDataSource | null = null;
   private _hourlyUnsub: (() => void) | null = null;

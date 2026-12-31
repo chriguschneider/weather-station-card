@@ -167,8 +167,8 @@ classifier, and (where relevant) the attribute readouts. Only
 | `sensors.wind_direction` | Wind direction attribute & arrow |
 | `sensors.illuminance` | Cloud-cover ratio for live + daily conditions, and the lux-derived station sunshine. Accepts a plain illuminance sensor (lx) **or a solar-irradiance sensor (W/m², `device_class: irradiance`)** — irradiance readings are converted internally at 120 lm/W (daylight luminous efficacy). The daily view estimates measured sunshine from it, calibrated on the sensor's own clear hours; see [SUNSHINE.md](SUNSHINE.md#estimated-from-illuminance) and `forecast.sunshine_from_illuminance`. *(irradiance support since v2.2.3)* |
 | `sensors.uv_index` | UV attribute |
-| `sensors.zero_degree_level` | Zero-degree level row (altitude of the 0 °C isotherm — the snow line). A forecast-derived sensor, e.g. the MeteoSwiss integration's *Zero-degree level* (disabled by default there; enable it in the entity settings). Unit follows the entity (m or ft). No weather-entity fallback. *(since v2.5)* |
-| `sensors.zero_degree_level_48h` | Zero-degree trend row, marked "48 h": where the zero-degree level goes next, e.g. from the MeteoSwiss integration's *Zero-degree level, lowest in 48 h* (disabled by default there; enable it). Unit follows the entity. With an hourly `forecast` attribute (list of `{datetime, level}`) the row shows the target of the next movement and an arrow for its direction and pace; see [Zero-degree rows](#zero-degree-rows). Without it the row shows the sensor's value with a trend arrow from a numeric `change` attribute (steady below 100 m), and an `at` attribute (ISO datetime of the minimum) adds a tooltip with the lowest value, its weekday/time and the current level. An `elevation` attribute (metres) on this or the current-level sensor is used as the site elevation. |
+| `sensors.zero_degree_level` | *Snow line now* row: the estimated snow line (the sensor's zero-degree level minus 300 m), with an icon for where it lies relative to your site. E.g. the MeteoSwiss integration's *Zero-degree level* (disabled by default there; enable it in the entity settings). Unit follows the entity (m or ft). No weather-entity fallback; see [Zero-degree rows](#zero-degree-rows). *(since v2.5)* |
+| `sensors.zero_degree_level_48h` | *Snow line, what comes next* row, e.g. from the MeteoSwiss integration's *Zero-degree level, lowest in 48 h* (disabled by default there; enable it). With an hourly `forecast` attribute (list of `{datetime, level}`) it shows snow coming down to your site, the snow line rising above it, or else the 48 h trend as snow line, each with weekday/time; without it the sensor's value as snow line, marked "48 h", with an arrow from a numeric `change` attribute. An `elevation` attribute (metres) on this or the current-level sensor is used as the site elevation. See [Zero-degree rows](#zero-degree-rows). |
 | `sensors.next_rain` | Next-rain row. Built for the [MeteoSwiss Radar](https://github.com/chriguschneider/hass-meteoswiss-radar) integration's *Next rain* sensor (its nowcast entities are opt-in in the integration's options): the card reads the `at`, `source` and `checked_until` attributes, counts down in minutes while the radar sees rain coming, shows a clock time for forecast answers (`~17:00`) and "No rain" otherwise (the tooltip says how far the forecast was checked). Any timestamp sensor works too; other sensors show their state as-is. Auto-detected on new cards. |
 | `sensors.sunshine_duration` | Today's live sunshine value (read in the sensor's unit: h, min, s or d; a sensor without a unit is taken as hours below 30 and as seconds from 30 on). Past columns read this same sensor's recorder history. The sensor may be a measured counter (resets at midnight) or a forecast total that is revised during the day; the card uses the day's final value. Only used when `forecast.show_sunshine: true`. *(since v0.9; fully wired in daily fetch since v1.4.)* |
 | `sensors.moon_phase` | **Deprecated (v2.3, ADR-0022)** — the moon line is now computed in-card and reads no entity, so [HA's Moon integration](https://www.home-assistant.io/integrations/moon/) is no longer needed. The key is accepted and ignored so older configs keep validating. Use [`show_moon`](#layout--display) to control the line. *(entity-fed v2.2 only)* |
@@ -389,7 +389,8 @@ about 580 m (estimated)"), then the trend in zero-degree levels: the
 movement, the current level and, when the level turns again by 200 m or
 more afterwards, the next extreme ("Falls to 876 m Fri 06:00 · now
 1,265 m · then up to …"); a stable level reads "Stays between 2,450 and
-2,600 m". On a narrow card the weekday is dropped and the time kept.
+2,600 m". On a narrow card the weekday is dropped for a time today and
+kept for any other day (the card's calendar decides what today is).
 
 Without the `forecast` attribute the row shows the sensor's value as
 snow line, marked "48 h", with an arrow from its `change` attribute.
@@ -449,14 +450,18 @@ and show what falls with a white pattern on top: rain plain, sleet with
 diagonal stripes, snow with dots. In the daily view a day with more than
 one kind is stacked: rain at the bottom, sleet, snow on top; a kind under
 5 % of the day is left out. Forecast days follow the symbols of the weather
-entity's hourly forecast, weighted by its amounts; without hourly forecast
-(or for a day it covers less than 18 hours of) the day's own symbol decides,
-and for a dry symbol the mean of high and low. Past days are recalculated
-from your station: each hour's rain counts as rain, sleet or snow by that
-hour's measured temperature (the `condition_mapping` snow thresholds,
-`snow_max_c` and `snow_rain_max_c`). In the hourly view each column shows
-one kind: the forecast symbol, or the measured temperature for past hours;
-the today view's 3-hour columns follow the symbol they show.
+entity's hourly forecast, weighted by its amounts. Today counts whatever
+hours are still ahead; a later day needs at least 18 of its hours in the
+hourly forecast. Without hourly forecast (or for a later day it covers less
+than 18 hours of) the day's own symbol decides, and for a dry symbol the
+mean of high and low. Past days are recalculated from your station: each
+hour's rain counts as rain, sleet or snow by that hour's measured
+temperature (the `condition_mapping` snow thresholds, `snow_max_c` and
+`snow_rain_max_c`). Past days from Open-Meteo (`openmeteo_history`) have no
+hours, so the day's own symbol decides there, and a dry symbol is rain.
+In the hourly view each column shows one kind, the one its symbol shows;
+a past hour with a dry symbol goes by its measured temperature. The today
+view's 3-hour columns follow the symbol they show.
 
 ## Units
 
