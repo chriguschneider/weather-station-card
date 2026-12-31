@@ -3,6 +3,7 @@
 // (ADR-0030). No Lit, uPlot or HA, so they run under plain node.
 
 import { pad2, type Calendar } from './utils/time-zone.js';
+import type { PrecipShares } from './precip-shares.js';
 
 /** Forecast entry shape consumed by the chart; emitted by both data
  *  sources. Numeric fields are null when upstream has no reading.
@@ -41,6 +42,9 @@ export interface ForecastEntry {
    *  slot; the Open-Meteo overlay fills it for providers without
    *  (ADR-0027). Never on measured station entries. */
   precipitation_probability?: number | null;
+  /** Rain / sleet / snow shares of the day's precipitation, from the
+   *  station's hourly temperature (#604). Daily station entries only. */
+  precip_shares?: PrecipShares | null;
 }
 
 interface PickHourlyTickOpts {
