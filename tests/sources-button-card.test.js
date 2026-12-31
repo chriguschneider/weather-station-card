@@ -284,6 +284,31 @@ describe('show_sources: popup', () => {
     expect(texts.some((t) => t.includes('met.no'))).toBe(true);
   });
 
+  it('copies the card diagnostics as one collapsed json block (#586)', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      const card = await mountCard(baseStates(), { location: { latitude: 46.9234, longitude: 7.4189 } });
+      buttonLink(card).click();
+      const root = card.shadowRoot;
+      expect(root.querySelector('.wsc-src-diag-button[data-action="copy"]').textContent).toBe('Copy diagnostics');
+      expect(root.querySelector('.wsc-src-diag-button[data-action="download"]').textContent).toBe('Download');
+      root.querySelector('.wsc-src-diag-button[data-action="copy"]').click();
+      await new Promise((r) => setTimeout(r, 0));
+      const text = writeText.mock.calls[0][0];
+      expect(text.startsWith('<details><summary>Weather Station Card diagnostics</summary>')).toBe(true);
+      const d = JSON.parse(/```json\n([\s\S]*?)\n```/.exec(text)[1]);
+      expect(d.config.location).toEqual({ latitude: 46.9, longitude: 7.4 });
+      expect(d.sensors.temperature).toMatchObject({ entity_id: 'sensor.temp', unit: '°C', state: '-2.1' });
+      expect(d.weather).toMatchObject({ entity_id: 'weather.home', state: 'partlycloudy' });
+      expect(d.ha.time_zone).toBe('Europe/Zurich');
+      expect(d.sources.render_mode).toBe('none (both blocks disabled)');
+      expect(root.querySelector('.wsc-src-diag-status').textContent).toBe('Diagnostics copied');
+    } finally {
+      delete navigator.clipboard;
+    }
+  });
+
   it('a popup line opens the entity more-info and closes the popup', async () => {
     const card = await mountCard(baseStates());
     const more = vi.fn();
