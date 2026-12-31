@@ -6,6 +6,7 @@
 // positional, one dataset element per bucket.
 
 import uPlot from 'uplot';
+import { sleetPattern } from './sleet-pattern.js';
 import type { ChartBarLike, ChartLike, ChartPlugin, ChartScaleLike, CssStyleLike, PluginCardConfig, PluginRenderData } from './plugins.js';
 
 export interface BuildChartOpts {
@@ -16,6 +17,8 @@ export interface BuildChartOpts {
     yAxisID: string;
     borderColor: string | ReadonlyArray<string>;
     backgroundColor: string | ReadonlyArray<string>;
+    /** Per bar (absolute index): fill with sleet stripes over the colour. */
+    stripedBars?: ReadonlyArray<boolean>;
     barPercentage?: number;
     hidden?: boolean;
   }>;
@@ -152,6 +155,11 @@ function toAlignedData(
   return [xs, ...ys] as AlignedData;
 }
 
+/** Buffer factor for DPR < 1.5 (see the supersample note in buildChart). */
+function superSampleFactor(): number {
+  return (typeof devicePixelRatio === 'number' && devicePixelRatio < 1.5) ? 2 : 1;
+}
+
 // Integer width: at DPR 1 a 1.5 px stroke has no solid pixel core. The
 // long dash keeps the forecast line calm when hourly data wiggles.
 const LINE_WIDTH = 2;
@@ -246,7 +254,13 @@ function buildSeries(
         const fullFill: string[] = new Array(len);
         const fullStroke: string[] = new Array(len);
         for (let i = 0; i < len; i++) {
-          fullFill[i] = fillArr?.[i] ?? singleFill;
+          const base = fillArr?.[i] ?? singleFill;
+          // Sleet: stripes over the base colour. uPlot hands the value to
+          // ctx.fillStyle, which takes a pattern as well as a string.
+          const striped = ds.stripedBars?.[i]
+            ? sleetPattern(base, uPlot.pxRatio || 1, superSampleFactor())
+            : null;
+          fullFill[i] = (striped ?? base) as string;
           fullStroke[i] = strokeArr?.[i] ?? singleStroke;
         }
         barOpts.disp = {
@@ -577,7 +591,7 @@ export function buildChart(target: HTMLElement, opts: BuildChartOpts): UplotChar
   // stair-stepped strokes. uPlot 1.6 has no per-instance pxRatio, so grow
   // the buffer and pre-scale the ctx after every uPlot (re)size
   // (ADR-0019).
-  const superSample = (typeof devicePixelRatio === 'number' && devicePixelRatio < 1.5) ? 2 : 1;
+  const superSample = superSampleFactor();
   const applySuperSample = (u: uPlot): void => {
     if (superSample === 1) return;
     const can = u.ctx.canvas;

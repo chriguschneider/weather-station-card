@@ -415,7 +415,7 @@ expands user-supplied `var(...)` exactly as before.
 | --- | --- | --- | --- |
 | `forecast.temperature1_color` | CSS colour | `rgba(255, 152, 0, 1.0)` | High-temperature curve. |
 | `forecast.temperature2_color` | CSS colour | `rgba(68, 115, 158, 1.0)` | Low-temperature curve. |
-| `forecast.precipitation_color` | CSS colour | `rgba(132, 209, 253, 1.0)` | Precipitation bars. Forecast bars (combination mode) render at ~45 % of this colour's alpha. |
+| `forecast.precipitation_color` | CSS colour | `rgba(132, 209, 253, 1.0)` | Precipitation bars. Forecast bars (combination mode) render at ~45 % of this colour's alpha. Rain uses this colour; sleet columns (`snowy-rainy`) add white diagonal stripes on top of it, and snow columns (`snowy`) are violet whatever you set here. |
 | `forecast.sunshine_color` | CSS colour | `rgba(255, 215, 0, 1.0)` | Sunshine bars. Same forecast-side alpha treatment as precipitation. |
 | `forecast.chart_datetime_color` | CSS colour or `'auto'` | _none_ | X-axis weekday / date colour. |
 | `forecast.chart_text_color` | CSS colour or `'auto'` | _none_ | All other chart text colour. |

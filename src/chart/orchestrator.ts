@@ -28,6 +28,7 @@ import {
   type PluginCardConfig,
   type PluginRenderData,
 } from './plugins.js';
+import { precipBarColors, SNOW_COLOR } from './precip-kind.js';
 import type { Calendar } from '../utils/time-zone.js';
 
 /** Per-render data bag — what the card's `computeForecastData()` returns.
@@ -186,6 +187,7 @@ interface BuildDatasetsArgs {
   temp1Color: string;
   temp2Color: string;
   precipPerBarColor: string[];
+  precipSleet: boolean[];
   showSunshine: boolean;
   sunshineFractionData: Array<number | null>;
   sunshinePerBarColor: string[];
@@ -197,7 +199,7 @@ interface BuildDatasetsArgs {
 function buildDatasets(args: BuildDatasetsArgs): Array<Record<string, unknown>> {
   const {
     ll, config, data,
-    temp1Color, temp2Color, precipPerBarColor,
+    temp1Color, temp2Color, precipPerBarColor, precipSleet,
     showSunshine, sunshineFractionData, sunshinePerBarColor,
   } = args;
 
@@ -233,6 +235,7 @@ function buildDatasets(args: BuildDatasetsArgs): Array<Record<string, unknown>> 
       yAxisID: 'PrecipAxis',
       borderColor: precipPerBarColor,
       backgroundColor: precipPerBarColor,
+      stripedBars: precipSleet,
       barPercentage: (config.forecast.precip_bar_size as number) / 100,
       categoryPercentage: 1.0,
     },
@@ -401,8 +404,12 @@ function composeChart(inputs: ChartInputs, phase: { current: 'compute' | 'init' 
   const temp2Color = resolveTemp2Color(config.forecast.temperature2_color, backgroundColor, themeHost);
   const precipColor = resolveCssVar(config.forecast.precipitation_color, 'rgba(132, 209, 253, 1.0)', themeHost);
   const precipColorLight = lightenColor(precipColor) as string;
-  const precipPerBarColor: string[] = (data.precip || []).map(
-    (_v, i) => pickPerBarColor(i, hasBothBlocks, stationCountForGap, precipColor, precipColorLight),
+  const snowColorLight = lightenColor(SNOW_COLOR) as string;
+  const { base: precipPerBarColor, sleet: precipSleet } = precipBarColors(
+    (data.precip || []).length,
+    data.condition,
+    precipColor, precipColorLight, SNOW_COLOR, snowColorLight,
+    (i) => pickPerBarColor(i, hasBothBlocks, stationCountForGap, 'n', 'l') === 'l',
   );
 
   const showSunshine = config.forecast.show_sunshine === true;
@@ -434,7 +441,7 @@ function composeChart(inputs: ChartInputs, phase: { current: 'compute' | 'init' 
   const datasets = buildDatasets({
     ll, config, data,
     temp1Color, temp2Color,
-    precipPerBarColor,
+    precipPerBarColor, precipSleet,
     showSunshine, sunshineFractionData, sunshinePerBarColor,
   });
 

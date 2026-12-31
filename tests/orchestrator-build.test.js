@@ -125,6 +125,58 @@ describe('buildForecastChart', () => {
     expect(built.calls[1].opts.precipUnit).toBe('cm');
   });
 
+  describe('precipitation kind', () => {
+    const four = {
+      dateTime: ['2026-08-18T00:00:00+02:00', '2026-08-19T00:00:00+02:00', '2026-08-20T00:00:00+02:00', '2026-08-21T00:00:00+02:00'],
+      tempHigh: [1, 2, 3, 4],
+      tempLow: [0, 1, 2, 3],
+      precip: [1, 1, 1, 1],
+      sunshine: [null, null, null, null],
+      dayLength: [14, 14, 14, 14],
+    };
+    const build = (condition, forecast = {}, count = [2, 2]) => {
+      const args = inputs({ stationCount: count[0], forecastCount: count[1] }, { show_sunshine: false, ...forecast });
+      args.data = { ...args.data, ...four, condition };
+      buildForecastChart(args);
+      return built.calls[0].opts.datasets[2];
+    };
+    const RAIN = 'rgba(132, 209, 253, 1.0)';
+    const RAIN_LIGHT = 'rgba(132, 209, 253, 0.450)';
+    const SNOW_LIGHT = 'rgba(155, 111, 214, 0.450)';
+
+    it('fills rain, sleet, snow and rain, station and forecast', () => {
+      const ds = build(['rainy', 'snowy-rainy', 'snowy', 'cloudy']);
+      expect(ds.backgroundColor).toEqual([RAIN, RAIN, SNOW_LIGHT, RAIN_LIGHT]);
+      expect(ds.stripedBars).toEqual([false, true, false, false]);
+      // the label border follows the base colour, never a pattern
+      expect(ds.borderColor).toEqual(ds.backgroundColor);
+    });
+
+    it('draws station snow in the plain violet and forecast sleet striped on the light rain', () => {
+      const ds = build(['snowy', 'cloudy', 'snowy-rainy', 'rainy']);
+      expect(ds.backgroundColor).toEqual(['#9b6fd6', RAIN, RAIN_LIGHT, RAIN_LIGHT]);
+      expect(ds.stripedBars).toEqual([false, false, true, false]);
+    });
+
+    it('keeps today\'s colours without sleet or snow', () => {
+      const ds = build(['rainy', 'cloudy', 'sunny', undefined]);
+      expect(ds.backgroundColor).toEqual([RAIN, RAIN, RAIN_LIGHT, RAIN_LIGHT]);
+      expect(ds.stripedBars.some(Boolean)).toBe(false);
+    });
+
+    it('uses a custom precipitation_color for rain and under the stripes', () => {
+      const ds = build(['rainy', 'snowy-rainy', 'rainy', 'rainy'], { precipitation_color: 'rgba(0, 128, 0, 1)' });
+      expect(ds.backgroundColor.slice(0, 2)).toEqual(['rgba(0, 128, 0, 1)', 'rgba(0, 128, 0, 1)']);
+      expect(ds.stripedBars[1]).toBe(true);
+    });
+
+    it('resolves a var() precipitation_color with its fallback', () => {
+      const ds = build(['snowy-rainy', 'rainy', 'rainy', 'rainy'], { precipitation_color: 'var(--nope-undefined, rgba(1, 2, 3, 1))' });
+      expect(ds.backgroundColor[0]).toBe('rgba(1, 2, 3, 1)');
+      expect(ds.stripedBars[0]).toBe(true);
+    });
+  });
+
   it('tags a failure while shaping the data as compute', () => {
     const args = inputs({ displayUnits: undefined });
     let caught;

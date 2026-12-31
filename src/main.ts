@@ -1341,6 +1341,7 @@ computeForecastData({ config, forecastItems } = this) {
   // drop it. Daily and 3h-aggregated 'today' keep their pairs.
   const tempLow = fcType === 'hourly' ? null : rawTempLow;
   const precip = forecast.map((d) => d.precipitation);
+  const condition = forecast.map((d) => d.condition as string | undefined);
   const sunshine = forecast.map((d) => d.sunshine ?? null);
   const dayLength = forecast.map((d) => d.day_length ?? null);
   // Chance of rain for the precip pill (#288), gated on the row toggle here so
@@ -1360,6 +1361,7 @@ computeForecastData({ config, forecastItems } = this) {
     // False at hourly: the chart then draws a single temperature line.
     tempLowAvailable: tempLow !== null,
     precip,
+    condition,
     sunshine,
     dayLength,
     precipProb,
@@ -1378,6 +1380,16 @@ updateChart({ forecasts, forecastChart } = this) {
     return;
   }
   const data = toDisplayData(this.computeForecastData(), units, this.config.forecast.round_temp === true);
+
+  // The bar colours are built with the chart; a changed condition (say
+  // rain turning to snow) needs a rebuild, not an in-place data swap.
+  const builtCondition = forecastChart?.renderData?.condition;
+  if (forecastChart && builtCondition && data.condition
+      && (builtCondition.length !== data.condition.length
+        || builtCondition.some((c: string | undefined, i: number) => c !== data.condition[i]))) {
+    this.drawChart();
+    return;
+  }
 
   if (forecastChart) {
     forecastChart.data.labels = data.dateTime;

@@ -55,6 +55,8 @@ export interface CssStyleLike {
 export interface PluginRenderData {
   dateTime?: ReadonlyArray<string | undefined>;
   precip?: ReadonlyArray<number | null | undefined>;
+  /** Per column, the condition its icon shows; picks rain, sleet or snow. */
+  condition?: ReadonlyArray<string | undefined>;
   sunshine?: ReadonlyArray<number | null | undefined> | null;
   /** Chance of rain per column, 0..100. `null`/absent when the
    *  `show_precip_probability` row is off — the precip pill then keeps
