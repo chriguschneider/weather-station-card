@@ -134,3 +134,12 @@ Promote the advisory step in `.github/workflows/build.yml` into a
 - `scripts/perf-gate.cjs` / `tests/perf-gate.test.js` — the gate and
   its unit tests.
 - `.workflow/v2-direction/plan.md` — Slice 1 of the v2.0 plan.
+
+## Amendment (issue #565): current status
+
+As of this amendment `perf-baseline.json` still has `"placeholder": true`
+and all baselines at `0`, so the gate is **advisory only**: it prints the
+measured medians and a `::warning::` but has never failed a build. The
+"hard gate" wording above describes the intended end state, reached only
+once real GHA-runner medians are pinned and `placeholder` is set to
+`false`.
