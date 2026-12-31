@@ -117,6 +117,84 @@ describe('next-rain row: rain, sleet or snow', () => {
   });
 });
 
+// The card's own wiring of the row's inputs (#612): the measured
+// temperature (also while stale), the weather entity's state, and the
+// refresh when the chart's own hourly forecast lands.
+describe('card: inputs of the next-rain kind', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const RAINING = { state: '1.2', attributes: { unit_of_measurement: 'mm/h' } };
+  const NO_RAIN = sensor({ checked_until: '2027-01-01T12:00:00Z' }, 'No rain');
+  const mount = (config, states) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(at('08:15'));
+    const subs = [];
+    const card = document.createElement('weather-station-card');
+    card.setConfig({ show_attributes: true, show_next_rain: true, ...config });
+    const hassWith = (s) => ({
+      states: s,
+      config: { time_zone: 'Europe/Zurich' },
+      language: 'en',
+      connection: {
+        subscribeMessage: (cb, msg) => { subs.push({ cb, msg }); return Promise.resolve(() => {}); },
+      },
+      callWS: () => Promise.resolve({}),
+    });
+    card.hass = hassWith(states);
+    return { card, subs, update: (s) => { card.hass = hassWith(s); } };
+  };
+
+  it('keeps the measured temperature while its sensor is stale', () => {
+    const sensors = { temperature: 'sensor.t', precipitation_rate: 'sensor.rate', next_rain: 'sensor.next_rain' };
+    const states = {
+      'sensor.t': { state: '-3', attributes: { unit_of_measurement: '°C' } },
+      'sensor.rate': RAINING,
+      'sensor.next_rain': NO_RAIN,
+    };
+    const { card, update } = mount({ show_forecast: false, sensors }, states);
+    expect(card.next_rain_icon).toBe('mdi:weather-snowy');
+    update({ ...states, 'sensor.t': { state: 'unavailable', attributes: { unit_of_measurement: '°C' } } });
+    expect(card._readings.temperature.source.kind).toBe('stale');
+    expect(card.next_rain_icon).toBe('mdi:weather-snowy');
+    card.disconnectedCallback();
+  });
+
+  it("reads the weather entity's state when no forecast hour holds now", () => {
+    const { card } = mount({
+      weather_entity: 'weather.home',
+      show_forecast: true,
+      forecast: { type: 'daily' },
+      sensors: { precipitation_rate: 'sensor.rate', next_rain: 'sensor.next_rain' },
+    }, {
+      'sensor.rate': RAINING,
+      'sensor.next_rain': NO_RAIN,
+      'weather.home': { state: 'snowy', attributes: { supported_features: 3 } },
+    });
+    expect(card.next_rain_icon).toBe('mdi:weather-snowy');
+    card.disconnectedCallback();
+  });
+
+  it("refreshes the row when the hourly view's own forecast lands", () => {
+    const { card, subs } = mount({
+      weather_entity: 'weather.home',
+      show_forecast: true,
+      forecast: { type: 'hourly' },
+      sensors: { precipitation_rate: 'sensor.rate', next_rain: 'sensor.next_rain' },
+    }, {
+      'sensor.rate': RAINING,
+      'sensor.next_rain': NO_RAIN,
+      'weather.home': { state: 'rainy', attributes: { supported_features: 3 } },
+    });
+    expect(card.next_rain_icon).toBe('mdi:weather-pouring');
+    const hourly = subs.filter((s) => s.msg.forecast_type === 'hourly');
+    // The chart's subscription is the only one in the hourly view.
+    expect(hourly).toHaveLength(1);
+    hourly[0].cb({ forecast: [hour('07:00', 'snowy'), hour('08:00', 'snowy'), hour('09:00', 'snowy')] });
+    expect(card.next_rain_icon).toBe('mdi:weather-snowy');
+    card.disconnectedCallback();
+  });
+});
+
 describe('card: hourly forecast in the daily view', () => {
   afterEach(() => vi.useRealTimers());
 

@@ -243,6 +243,23 @@ describe('DataSourceController — invalidate', () => {
     expect(ctrl.measured).not.toBeNull();
   });
 
+  it('rebuilds the station source when sunshine_from_illuminance or condition_mapping changes (#612)', () => {
+    const changes = [
+      (c) => ({ ...c, forecast: { ...c.forecast, sunshine_from_illuminance: false } }),
+      (c) => ({ ...c, condition_mapping: { ...c.condition_mapping, sunshine_lux_ratio: 0.5 } }),
+    ];
+    for (const change of changes) {
+      const { host, ctrl } = makeHost();
+      ctrl.sync(HASS);
+      const forecastSource = ctrl.forecastSource;
+      const old = host.config;
+      host.config = change(old);
+      expect(ctrl.invalidate(old)).toBe(true);
+      expect(ctrl.measured).toBeNull();
+      expect(ctrl.forecastSource).toBe(forecastSource);
+    }
+  });
+
   it('keeps both sources for hourly ↔ today', () => {
     const { host, ctrl } = makeHost({ forecast: { type: 'hourly' } });
     ctrl.sync(HASS);

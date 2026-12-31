@@ -288,7 +288,39 @@ describe('zero-degree rows', () => {
     expect(formatMetres(ctx, 1234)).toBe('1,234 m');
     expect(zeroDegreeFormat(ctx, 1800)).toBe('1,800 m');
     expect(zeroDegreeFormat(ctx, 1800, false)).toBe('1,800');
-    expect(zeroDegreeWhen(ctx, T0)).toEqual({ day: 'Wed', time: '07:00' });
+    vi.spyOn(Date, 'now').mockReturnValue(T0);
+    expect(zeroDegreeWhen(ctx, T0)).toEqual({ day: 'Wed', time: '07:00', today: true });
+  });
+
+  // The same two instants in two card zones on either side of every host
+  // zone the CI matrix runs (#612): the card's calendar decides, never the
+  // browser's.
+  it('weekday: "today" follows the card calendar, not the browser', () => {
+    const now = Date.parse('2026-10-21T09:00:00Z');
+    const later = Date.parse('2026-10-21T11:00:00Z');
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    // Kiritimati (UTC+14): now is Wed 23:00, later is Thu 01:00.
+    const kiri = { ...zdCtx(), calendar: new Calendar('Pacific/Kiritimati') };
+    expect(zeroDegreeWhen(kiri, later)).toEqual({ day: 'Thu', time: '01:00', today: false });
+    expect(zeroDegreeWhen(kiri, now).today).toBe(true);
+    // Denver (UTC-6 in October): both on Wed.
+    const denver = { ...zdCtx(), calendar: new Calendar('America/Denver') };
+    expect(zeroDegreeWhen(denver, later)).toEqual({ day: 'Wed', time: '05:00', today: true });
+  });
+
+  it('trend row: the weekday span is marked for today only (narrow cards hide it then)', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(T0);
+    const config = { elevation: 1500, forecast: {} };
+    const dayOf = (calendar) => host(climateRowZeroDegree48h(
+      { ...zdCtx({ values: { zero_degree_curve: curve }, config }), calendar }, 1600, 'm', -900, undefined, 2500,
+    )).querySelector('.wsc-zd-day');
+    // Target 17:00Z: Wed 19:00 in Zurich (today), Thu 07:00 in Kiritimati.
+    const zurich = dayOf(new Calendar('Europe/Zurich'));
+    expect(zurich.textContent).toBe('Wed');
+    expect(zurich.classList.contains('wsc-zd-today')).toBe(true);
+    const kiri = dayOf(new Calendar('Pacific/Kiritimati'));
+    expect(kiri.textContent).toBe('Thu');
+    expect(kiri.classList.contains('wsc-zd-today')).toBe(false);
   });
 
   it('trend row with a curve: target, next movement and snow to site', () => {

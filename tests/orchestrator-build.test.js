@@ -18,6 +18,18 @@ vi.mock('../src/chart/draw.js', async (importOriginal) => {
   };
 });
 
+const patternOpts = vi.hoisted(() => []);
+vi.mock('../src/chart/plugins/precip-pattern.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    createPrecipPatternPlugin: (opts) => {
+      patternOpts.push(opts);
+      return actual.createPrecipPatternPlugin(opts);
+    },
+  };
+});
+
 import { buildForecastChart, ChartBuildError, toDisplayData } from '../src/chart/orchestrator.js';
 import { normalizeConfig } from '../src/card-config.js';
 import { calendarFor } from '../src/utils/time-zone.js';
@@ -55,6 +67,30 @@ function inputs(overrides = {}, forecast = {}) {
 beforeEach(() => {
   built.calls.length = 0;
   built.throwOnBuild = null;
+  patternOpts.length = 0;
+});
+
+describe('buildForecastChart: precipitation patterns (#604, #612)', () => {
+  const pluginIds = () => built.calls[0].opts.plugins.map((p) => p.id);
+
+  for (const type of ['daily', 'hourly', 'today']) {
+    it(`the pattern plugin is in the ${type} view`, () => {
+      buildForecastChart(inputs({}, { type }));
+      expect(pluginIds()).toContain('precipPattern');
+    });
+  }
+
+  it('sits on the left half of the column next to the sunshine bar', () => {
+    // precip_bar_size 100 %: halved for the pair, left-aligned.
+    buildForecastChart(inputs({}, { show_sunshine: true, precip_bar_size: 100 }));
+    expect(built.calls[0].opts.datasets).toHaveLength(4);
+    expect(patternOpts[0]).toMatchObject({ sizeFactor: 0.5, align: -1 });
+  });
+
+  it('fills the centred bar without a sunshine bar', () => {
+    buildForecastChart(inputs({}, { show_sunshine: false, precip_bar_size: 100 }));
+    expect(patternOpts[0]).toMatchObject({ sizeFactor: 1, align: 0 });
+  });
 });
 
 describe('buildForecastChart', () => {

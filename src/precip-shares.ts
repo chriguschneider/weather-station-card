@@ -201,8 +201,8 @@ export interface ColumnSharesInputs {
 }
 
 /** Shares per chart column, positional; null for a dry column. Daily view:
- *  past days from the recorded hours, forecast days from the hourly
- *  forecast. Hourly and today views: one kind per column, from the
+ *  past days from the recorded hours, else from their condition; forecast
+ *  days from the hourly forecast. Hourly and today views: one kind per column, from the
  *  condition the column's icon shows; a dry condition on a station column
  *  falls back to its temperature. */
 export function columnPrecipShares(inputs: ColumnSharesInputs): Array<PrecipShares | null> {
@@ -214,7 +214,9 @@ export function columnPrecipShares(inputs: ColumnSharesInputs): Array<PrecipShar
     if (total === null || total <= 0) return null;
     const station = i < stationCount;
     if (daily) {
-      if (station) return e.precip_shares ?? singleKind('rain');
+      // A past day without recorded hours (Open-Meteo history) has only
+      // its symbol to go by; a dry or unknown one stays rain.
+      if (station) return e.precip_shares ?? singleKind(kindFromCondition(e.condition) ?? 'rain');
       return forecastDayShares(e, { hoursOfDay, calendar: inputs.calendar, now: inputs.now, thresholds });
     }
     // The bar matches the icon: the condition decides, and the station's
