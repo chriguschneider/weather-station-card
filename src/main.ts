@@ -97,6 +97,13 @@ import {
 } from './render/source-lines.js';
 import { crossCheckSunshine, openMeteoSunshineByDay } from './sunshine-check.js';
 import {
+  buildDiagnostics,
+  diagnosticsFilename,
+  formatDiagnostics,
+  type DiagnosticsHass,
+  type DiagnosticsSunshine,
+} from './diagnostics.js';
+import {
   dayPagerRealignLeft,
   initialScrollDataReady,
   initialScrollGeneration,
@@ -1874,15 +1881,20 @@ _sourceLines(): SourceLine[] {
 
 // Source of the measured sunshine in the daily view and the cross-check
 // of the illuminance estimate against Open-Meteo (ADR-0036).
-_sunshineSourceInfo(config: any): SunshineSourceInfo | null {
+_sunshineState(): DiagnosticsSunshine {
   const measured = this._sources.measured;
   const state = measured?.illuminanceSunshine ?? null;
   const days = measured?.illuminanceDays ?? null;
-  let check = null;
   if (state?.method === 'beam' && state.usable && days) {
-    const om = openMeteoSunshineByDay(this._sources.openMeteoReader?.getDailyValues?.(), Object.keys(days));
-    check = crossCheckSunshine(days, om, this.calendar.dayKey(Date.now()));
+    const openMeteo = openMeteoSunshineByDay(this._sources.openMeteoReader?.getDailyValues?.(), Object.keys(days));
+    const check = crossCheckSunshine(days, openMeteo, this.calendar.dayKey(Date.now()));
+    return { state, days, openMeteo, check };
   }
+  return { state, days, openMeteo: null, check: null };
+}
+
+_sunshineSourceInfo(config: any): SunshineSourceInfo | null {
+  const { state, check } = this._sunshineState();
   return sunshineSourceInfo({
     config,
     state,
@@ -1941,6 +1953,38 @@ _openSourcesPopup(returnFocus: HTMLElement | null): void {
     },
     returnFocus,
     onMoreInfo: (entityId) => this._fire('hass-more-info', { entityId }),
+    diagnostics: {
+      strings: {
+        copy: this._str('diagnostics_copy'),
+        download: this._str('diagnostics_download'),
+        copied: this._str('diagnostics_copied'),
+        downloaded: this._str('diagnostics_downloaded'),
+        hint: this._str('diagnostics_hint'),
+      },
+      markdown: () => formatDiagnostics(this._diagnostics()),
+      json: () => JSON.stringify(this._diagnostics(), null, 2),
+      filename: () => diagnosticsFilename(Date.now(), this.calendar),
+    },
+  });
+}
+
+// Support export of the info popup (#586).
+_diagnostics(): Record<string, unknown> {
+  const config = this.config || {};
+  const src = this._sources;
+  const daily = (config.forecast?.type ?? 'daily') === 'daily' ? src.forecastData : null;
+  return buildDiagnostics({
+    cardVersion: CARD_VERSION,
+    hass: this._hass as DiagnosticsHass | null,
+    config: this._rawConfig ?? config,
+    userAgent: navigator.userAgent,
+    now: Date.now(),
+    sources: src,
+    plan: this.config ? planSources(config, src.forecastData, this.calendar) : null,
+    chartBuilt: this._initialChartBuilt,
+    firstDaily: daily?.[0],
+    firstHourly: src.hourlyForecast[0],
+    sunshine: this._sunshineState(),
   });
 }
 

@@ -77,7 +77,7 @@ module.exports = {
         'Top-level data/domain modules must not import main, chart/ or ' +
         'editor/. They feed the orchestrator, never the other way round.',
       from: {
-        path: '^src/(data-source|openmeteo-source|sunshine-source|location|live-source|sources-popup)\\.ts$',
+        path: '^src/(data-source|openmeteo-source|sunshine-source|location|live-source|sources-popup|diagnostics)\\.ts$',
       },
       to: {
         path: ['^src/main\\.ts$', '^src/chart/', '^src/editor/', '^src/weather-station-card-editor\\.ts$'],

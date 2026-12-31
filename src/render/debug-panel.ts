@@ -45,7 +45,7 @@ function sourceStatus(
   return `subscribed, ${count} point(s)`;
 }
 
-function renderModeOf(wantStation: boolean, wantForecast: boolean): string {
+export function renderModeOf(wantStation: boolean, wantForecast: boolean): string {
   if (wantStation && wantForecast) return 'combination (station + forecast)';
   if (wantStation) return 'station-only';
   if (wantForecast) return 'forecast-only';
@@ -53,6 +53,25 @@ function renderModeOf(wantStation: boolean, wantForecast: boolean): string {
 }
 
 type Cfg = Partial<CardConfig>;
+
+/** Station source line of the panel and the diagnostics export. */
+export function stationSourceStatus(cfg: Cfg, src: DebugSources): string {
+  // ADR-0015: the past block comes from Open-Meteo, not the recorder.
+  return sourceStatus(
+    cfg.show_station !== false,
+    pastFromOpenMeteo(cfg) ? src.openMeteo : src.measured,
+    src.stationError,
+    src.stationReady, src.stationData?.length ?? 0,
+  );
+}
+
+export function forecastSourceStatus(cfg: Cfg, src: DebugSources): string {
+  return sourceStatus(
+    cfg.show_forecast === true && !!cfg.weather_entity,
+    src.forecastSource, src.forecastError,
+    src.forecastReady, src.forecastData?.length ?? 0,
+  );
+}
 
 function stationConfigReason(cfg: Cfg): string | null {
   const sensors: Record<string, unknown> = cfg.sensors || {};
@@ -104,19 +123,8 @@ export function renderDebugPanel(ctx: DebugPanelCtx): TemplateResult {
   // Same gates as render() and the chart pipeline.
   const wantStation = cfg.show_station !== false;
   const wantForecast = cfg.show_forecast === true && !!cfg.weather_entity;
-  // ADR-0015: the past block comes from Open-Meteo, not the recorder.
-  const stationFromOpenMeteo = pastFromOpenMeteo(cfg);
-
-  const stationStatus = sourceStatus(
-    wantStation,
-    stationFromOpenMeteo ? src.openMeteo : src.measured,
-    src.stationError,
-    src.stationReady, src.stationData?.length ?? 0,
-  );
-  const forecastStatus = sourceStatus(
-    wantForecast, src.forecastSource, src.forecastError,
-    src.forecastReady, src.forecastData?.length ?? 0,
-  );
+  const stationStatus = stationSourceStatus(cfg, src);
+  const forecastStatus = forecastSourceStatus(cfg, src);
   const emptyReasons = emptyColumnReasons(ctx);
 
   // Only the slots the user actually set.
