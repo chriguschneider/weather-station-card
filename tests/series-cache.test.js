@@ -95,6 +95,12 @@ describe('save / load roundtrip', () => {
     expect(loadSeriesCache('wsc_series_station_k', NOW)).toBeNull();
   });
 
+  it('misses on a v6 payload, whose daily station entries had no precip_shares (#612)', () => {
+    storage.setItem('wsc_series_station_k',
+      JSON.stringify({ v: 6, ts: NOW, forecast: [{ datetime: 'x', precipitation: 4, sunshine: 3 }] }));
+    expect(loadSeriesCache('wsc_series_station_k', NOW)).toBeNull();
+  });
+
   it('misses when the stored forecast is not an array', () => {
     storage.setItem('wsc_series_station_k',
       JSON.stringify({ v: 1, ts: NOW, forecast: { datetime: 'x' } }));

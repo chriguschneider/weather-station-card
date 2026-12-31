@@ -623,9 +623,9 @@ function buildCardStyles({
       .attributes ha-icon {
         --mdc-icon-size: ${attrIcon(attrNarrow)}px;
       }` : ''}
-      /* The zero-degree trend row keeps the time of its target and
-       * drops the weekday (#333). */
-      .wsc-zd-day {
+      /* The snow-line row keeps the time of its target and drops the
+       * weekday only when the target is today (#333, #612). */
+      .wsc-zd-day.wsc-zd-today {
         display: none;
       }
       /* Smaller timeline labels and wind units fit narrow columns. */

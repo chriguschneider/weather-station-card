@@ -67,8 +67,13 @@ export interface DataSourceHost extends ReactiveControllerHost {
 
 // Config keys whose change rebuilds a source. forecast.type drives both
 // the recorder period and the subscribe forecast_type; the Open-Meteo
-// opt-ins turn the no-station past block on or off (ADR-0015).
-const STATION_KEYS = ['sensors', 'days', 'show_station', 'forecast.type', 'forecast.openmeteo_history', 'forecast.openmeteo'];
+// opt-ins turn the no-station past block on or off (ADR-0015). The
+// recorder source derives sunshine and conditions from the last two
+// (ADR-0036).
+const STATION_KEYS = [
+  'sensors', 'days', 'show_station', 'forecast.type', 'forecast.openmeteo_history', 'forecast.openmeteo',
+  'forecast.sunshine_from_illuminance', 'condition_mapping',
+];
 const FORECAST_KEYS = ['show_forecast', 'weather_entity', 'forecast.type'];
 
 const keyPath = (obj: unknown, path: string): unknown => path.split('.').reduce<unknown>(
@@ -102,7 +107,8 @@ export class DataSourceController implements ReactiveController {
   private _measuredUnsub: (() => void) | null = null;
   private _forecastUnsub: (() => void) | null = null;
   // Second, hourly subscription in the daily view for the next-rain row
-  // (#603) and the forecast bars' rain / sleet / snow shares (#604).
+  // (#603), the forecast bars' rain / sleet / snow shares (#604) and the
+  // snow-line row (#605).
   // Never feeds the chart data or its caches.
   private _hourlySource: ForecastDataSource | null = null;
   private _hourlyUnsub: (() => void) | null = null;

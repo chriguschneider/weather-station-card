@@ -83,6 +83,15 @@ describe('cardStyles wind speed size (#555)', () => {
   });
 });
 
+describe('cardStyles snow-line weekday (#612)', () => {
+  it('narrow cards hide the weekday only for a target today', () => {
+    const css = cardStyles(opts);
+    const narrow = css.slice(css.indexOf('@container wsc-card (max-width: 360px)'));
+    expect(rulesFor(narrow, '.wsc-zd-day.wsc-zd-today')[0]).toContain('display: none');
+    expect(rulesFor(css, '.wsc-zd-day')).toEqual([]);
+  });
+});
+
 describe('cardStyles scroll timeline size (#576)', () => {
   const tl = (css) => {
     const wide = css.slice(0, css.indexOf('@container wsc-card (max-width: 360px)'));

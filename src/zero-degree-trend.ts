@@ -1,6 +1,8 @@
-// Zero-degree rows (#333): where the 0 °C isotherm is heading in the
-// next 48 h (trend row) and where the estimated snow line sits relative
-// to the location (current row). Pure functions, no DOM.
+// Snow-line rows (#333, #605): the snow line estimated from the 0 °C
+// isotherm, where it sits relative to the site (snow-line-now row), and
+// for the next row when snow comes down to the site or the snow line
+// rises above it over the whole curve, else the 48 h trend of the level.
+// Also the site elevation. Pure functions, no DOM.
 // Every level and elevation is in metres (ADR-0035); the caller converts
 // the sensor's unit. The thresholds below are the card's own heuristics (#333).
 
