@@ -183,16 +183,14 @@ jobs:
       - name: Render-time perf gate
         # Compares the per-scenario median mount → chart-rendered timing
         # (written by tests-e2e/perf-render-time.spec.ts) against the
-        # committed perf-baseline.json + a generous +25% tolerance.
-        # A PR that measurably slows cold mount fails this step.
+        # committed perf-baseline.json plus its tolerance (100 %).
+        # A PR that makes cold mount more than twice as slow fails this step.
         #
         # Promoted from the former advisory-only summary in v2.0 slice 1
         # (ADR-0014). The tolerance is deliberately generous: GHA-runner
         # CPU variability is high (ADR-0003) and the spec already
         # averages 5 iterations — the gate must catch real regressions,
-        # not noise. While perf-baseline.json carries `"placeholder":
-        # true` the gate is warn-only and prints the measured medians so
-        # the first master run can be used to pin real numbers.
+        # not noise.
         #
         # Not guarded by `if: always()` — when an earlier step fails the
         # perf JSON is unreliable, and the gate's own exit code is what

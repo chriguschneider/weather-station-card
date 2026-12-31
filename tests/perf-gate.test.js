@@ -139,3 +139,13 @@ describe('perf-gate evaluate()', () => {
     expect(v.messages.join(' ')).toMatch(/hourly-combination/);
   });
 });
+
+describe('perf-baseline.json', () => {
+  it('is armed: no placeholder, a real number for every scenario', () => {
+    const committed = require('../perf-baseline.json');
+    expect(committed.placeholder).toBe(false);
+    for (const scenario of SCENARIOS) {
+      expect(committed.baselines[scenario]).toBeGreaterThan(0);
+    }
+  });
+});
