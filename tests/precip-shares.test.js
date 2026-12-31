@@ -159,9 +159,9 @@ describe('hourly and today columns', () => {
   ];
   const args = { entries, stationCount: 2, hours: [], calendar: cal, now: NOW, thresholds: T };
 
-  it('hourly: station by temperature, forecast by condition, unknown is rain', () => {
+  it('hourly: every column by its condition, unknown is rain', () => {
     expect(columnPrecipShares({ ...args, type: 'hourly' })).toEqual([
-      singleKind('snow'), singleKind('rain'), singleKind('sleet'), singleKind('rain'), null,
+      singleKind('rain'), singleKind('rain'), singleKind('sleet'), singleKind('rain'), null,
     ]);
   });
 
