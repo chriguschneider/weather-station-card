@@ -134,3 +134,24 @@ Promote the advisory step in `.github/workflows/build.yml` into a
 - `scripts/perf-gate.cjs` / `tests/perf-gate.test.js` — the gate and
   its unit tests.
 - `.workflow/v2-direction/plan.md` — Slice 1 of the v2.0 plan.
+
+## Amendment (2026-12-31, issue #565): gate armed, tolerance 100 %
+
+The placeholder phase lasted until this amendment: the gate only warned.
+`perf-baseline.json` now holds real numbers, and the tolerance is 100 %
+instead of 25 %.
+
+Medians in ms of the last 12 successful `build` runs on `master`:
+
+| Scenario | Median (baseline) | Min–max | Limit at +100 % |
+| --- | --- | --- | --- |
+| `daily-combination` | 122 | 93–176 | 244 |
+| `today-combination` | 113 | 100–185 | 226 |
+| `hourly-combination` | 137 | 117–199 | 274 |
+
+The runners scatter far more than the decision above assumed: with 25 %
+two of these twelve runs would have failed although nothing got slower.
+The slowest run was 64 % above the baseline, so 75 % would leave almost
+no room. The gate therefore catches a mount that takes more than twice as
+long, not a small slowdown; the medians stay in the step summary of every
+run.
