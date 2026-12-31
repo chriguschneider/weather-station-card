@@ -6,23 +6,39 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
+## [3.2.0-beta.4] — 2026-12-31
 
-- The *Next rain* row now tells rain, sleet and snow apart. Sleet and snow get their own icon, and while it rains the row shows when it turns to sleet or snow, for example `Now · ~19:00` with a snow icon. The kind comes from the weather entity's forecast symbol first; your station's temperature decides only when the forecast says nothing. In the daily view the card fetches that hourly forecast in addition when the row is shown. Nothing to do.
-- The precipitation bars now show what falls: rain plain, sleet with white diagonal stripes, snow with white dots, in the same bar colour as before. In the daily view a day with rain and snow is stacked, rain at the bottom and snow on top. Forecast days follow the weather entity's hourly forecast; past days are recalculated from your station's temperature, hour by hour, and past days from Open-Meteo (`openmeteo_history`) follow that day's weather symbol. The daily view now fetches the hourly forecast in addition whenever it shows forecast days. Nothing to do.
-- The info popup now says where the measured sunshine of the daily view comes from: `Station · estimated from illuminance · <sensor name>`, `Station · <sunshine sensor>`, or `Open-Meteo · <sensor name> cannot be used: <reason>` when the illuminance sensor cannot be used yet. The card also compares its estimate with Open-Meteo over the last 14 days. When the two are far apart (below 0.4 or above 2 times Open-Meteo's total), the popup shows both totals and the info button turns into a warning. The chart keeps your station's values. Nothing to do. See [How the sunshine bar works](docs/SUNSHINE.md).
-- Asking for help is easier: the info popup (ⓘ) has two new buttons, **Copy diagnostics** and **Download**. They collect what a forum answer or a bug report needs in one block: card and Home Assistant versions, your card settings, each sensor with its integration, unit and state, the weather entity, where each value comes from and the state of the sunshine estimate. Paste it into your post; on GitHub it stays collapsed. Your location is rounded to about 10 km, the rest is as you set it, so read it before you post it. Nothing is sent anywhere. Nothing to do. See [Asking for help](docs/TROUBLESHOOTING.md#asking-for-help).
+![The card in the daily view: the snow-line row reads "< 580 m Fri 02:00" with a snowflake, the precipitation bars are plain for rain, striped for sleet and dotted for snow, with a legend below the card.](https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/3.2-beta4-rain-sleet-snow.png)
 
-### Changed
+**The card now shows from when it snows.** The snow-line row tells you when snow comes down to your place, for example "< 580 m Fri 02:00". The bars show what falls: plain for rain, striped for sleet, dotted for snow. The next-rain row says whether rain, sleet or snow comes next.
 
-- The two zero-degree rows are now snow-line rows. Both show the estimated snow line instead of the zero-degree level, so their figures are 300 m lower than before; the zero-degree level is in the tooltip and still in the popup. The first row says where the snow line is now. The second says what comes next: `❄ < 580 m Sat 12:00` when snow comes down to your site in an hour with precipitation in the forecast, `> 580 m Sun 14:00` when the snow line rises above your site again, otherwise the 48 h trend as before, as snow line. On a narrow card (a phone) the row now keeps the weekday unless the time is today. A dry hour no longer gets a snowflake. In the editor and on the arrangement board the rows are now called *Snow line* and *Snow line, what comes next*. In the daily view the card fetches the hourly forecast in addition when the second row is shown. Nothing to do; your configuration keeps working.
-- The `forecast.show_sunshine` hint in the editor no longer says that all sunshine hours come from Open-Meteo.
-- Measured sunshine estimated from an illuminance sensor no longer reads far too low in winter and at low sun. The card now calibrates the sensor on its own clear hours of the last 60 days and counts the time with direct sun. It is an estimate: a bright overcast day can still show one to three hours too much. If the sensor cannot be calibrated yet (for example fewer than 14 days of statistics, or a sensor indoors), the daily view shows Open-Meteo's sunshine instead of 0 h. Nothing to do. With the sunshine bar on, the daily view therefore always contacts Open-Meteo, which receives your location; `forecast.openmeteo: false` prevents that. If you set `condition_mapping.sunshine_lux_ratio`, you keep the old method until you remove that key. `forecast.sunshine_from_illuminance: false` switches the estimate off and takes Open-Meteo instead.
+**Beta.** Fourth beta of 3.2. HACS only offers it if you enabled beta versions for this card: HACS → Weather Station Card → ⋮ → Redownload → pick 3.2.0-beta.4. If anything looks or behaves differently from 3.1.0, please [open an issue](https://github.com/chriguschneider/weather-station-card/issues).
 
-### Fixed
+**What you need to do:** nothing. Refresh the browser cache after updating (hard reload, or clear the app cache in the Home Assistant companion app). Two things look or work differently: the former zero-degree rows now show the snow line, so their figures are 300 m lower, and with the sunshine bar on, the daily view always asks Open-Meteo, which receives your location (`forecast.openmeteo: false` prevents that).
 
-- The Portuguese forecast chart now labels the lowest temperature as the minimum for the period.
-- Editing `condition_mapping` now updates the measured columns of the chart right away; before, it only took effect after reloading the page.
+### Details
+
+#### Added
+
+- **Bars by kind of precipitation.** Rain is plain, sleet has white diagonal stripes, snow has white dots, all in your bar colour. A day with several kinds is stacked, rain at the bottom and snow on top. Forecast days follow the weather entity's hourly forecast; past days are worked out from your station's temperature, or from that day's weather symbol when they come from Open-Meteo.
+- **Next rain tells rain, sleet and snow apart.** Sleet and snow get their own icon, and while it rains the row shows when it turns, for example `Now · ~19:00` with a snow icon. See [NEXT-RAIN.md](https://github.com/chriguschneider/weather-station-card/blob/master/docs/NEXT-RAIN.md).
+- **Where the sunshine comes from.** The info popup (ⓘ) names the source of the measured sunshine. If the estimate from your illuminance sensor is far from Open-Meteo's total over the last 14 days, the info button turns into a warning and the popup shows both totals. See [SUNSHINE.md](https://github.com/chriguschneider/weather-station-card/blob/master/docs/SUNSHINE.md).
+- **Copy diagnostics** and **Download** in the info popup collect what a forum answer or bug report needs: versions, card settings, sensors and data sources. Your location is rounded to about 10 km, the rest is as you set it, so read it before you post it. Nothing is sent anywhere. See [Asking for help](https://github.com/chriguschneider/weather-station-card/blob/master/docs/TROUBLESHOOTING.md#asking-for-help).
+
+#### Changed
+
+- **The zero-degree rows are now snow-line rows.** The first shows where the snow line is now. The second shows what comes next: `❄ < 580 m Sat 12:00` when snow comes down to your site and precipitation is expected, `> 580 m Sun 14:00` when the snow line rises above your site again, otherwise the 48 h trend. The zero-degree level is still in the tooltip and the popup. In the editor the rows are called *Snow line* and *Snow line, what comes next*; your configuration keeps working. See [SNOW-LINE.md](https://github.com/chriguschneider/weather-station-card/blob/master/docs/SNOW-LINE.md).
+- **Sunshine from an illuminance sensor** no longer reads far too low in winter and at low sun: the card calibrates the sensor on its own last 60 days. It is an estimate; a bright overcast day can still show one to three hours too much. Until the sensor can be calibrated, the daily view shows Open-Meteo's sunshine. `forecast.sunshine_from_illuminance: false` switches the estimate off; if you set `condition_mapping.sunshine_lux_ratio`, the old method stays until you remove that key.
+- The daily view now also fetches the weather entity's hourly forecast, which the bars and the rows above need.
+
+#### Fixed
+
+- The Portuguese forecast chart labels the lowest temperature as the minimum for the period.
+- Editing `condition_mapping` updates the measured columns right away, without reloading the page.
+
+#### Under the hood
+
+- Build tools updated, among them Rollup 5; the build with it came out identical. A new check fails a change that makes the card's first drawing clearly slower.
 
 ## [3.2.0-beta.3] — 2026-12-08
 

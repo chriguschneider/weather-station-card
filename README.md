@@ -101,8 +101,8 @@ ordinary Home Assistant entity, so any other source works in the same slots.
 
 | What you get | From | More |
 | --- | --- | --- |
-| **Next rain**: "in 12 min", "17:00" or "No rain" | the radar's next-rain sensor | [docs/NEXT-RAIN.md](docs/NEXT-RAIN.md) |
-| **Snow line** now and its trend over 48 h, with a forecast curve on tap | the weather integration's zero-degree sensors | [docs/SNOW-LINE.md](docs/SNOW-LINE.md) |
+| **Next rain, sleet or snow**: "in 12 min", "17:00" or "No rain" | the radar's next-rain sensor | [docs/NEXT-RAIN.md](docs/NEXT-RAIN.md) |
+| **Snow line** now and when snow comes down to your site, with a forecast curve on tap | the weather integration's zero-degree sensors | [docs/SNOW-LINE.md](docs/SNOW-LINE.md) |
 | **Sunshine today** | the weather integration's sunshine sensor | [docs/SENSORS.md](docs/SENSORS.md) |
 
 <img alt="Tapping a snow-line row opens the forecast curve of the zero-degree level" src="https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/snow-line-popup.png" width="420" />
