@@ -106,3 +106,8 @@ note is in [Sensors](SENSORS.md#sunshine-duration).
    editor under Sensors → Illuminance that it is the outdoor sensor of
    your station, not one inside the house.
 3. Compare with the hourly view. It shows Open-Meteo for the same day.
+4. Still unclear? Press **Copy diagnostics** at the bottom of the info
+   popup and paste the result into your forum post or issue. It holds
+   the calibration points, the estimate and Open-Meteo's hours per day
+   and the cross-check, which is what an answer needs; see
+   [Asking for help](TROUBLESHOOTING.md#asking-for-help).
