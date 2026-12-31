@@ -99,7 +99,7 @@ export function climateRowZeroDegree(ctx: LivePanelCtx, show: boolean, value: un
     `${ctx.str('zero_degree_popup_title')} ${levelText}`,
   ];
   if (state !== 'unknown' && elevation !== undefined) {
-    parts.push(`${zeroDegreePlace(ctx, elevation)} ${ctx.str(`zero_degree_site_${state}`)}`);
+    parts.push(zeroDegreePlace(ctx, elevation), ctx.str(`zero_degree_site_${state}`));
   }
   const title = parts.join(' · ');
   const row = html`${ctx.zeroDegreeLink(eid,

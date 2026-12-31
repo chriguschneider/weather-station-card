@@ -230,7 +230,7 @@ export class DataSourceController implements ReactiveController {
     return entity;
   }
 
-  /** Open, keep or close the next-rain row's hourly subscription. Runs
+  /** Open, keep or close the second, hourly subscription. Runs
    *  after the chart's sources, so it never delays their first request. */
   syncHourly(hass: HassLike | null): void {
     const want = this._wantedHourlyEntity(hass);

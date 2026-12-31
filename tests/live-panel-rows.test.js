@@ -3,6 +3,7 @@
 // each row is a plain function over a LivePanelCtx, so the tests build
 // one by hand instead of mounting the card.
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import fs from 'node:fs';
 import { render, html } from 'lit';
 import en from '../src/locales/en.js';
 import { Calendar } from '../src/utils/time-zone.js';
@@ -271,12 +272,13 @@ describe('zero-degree rows', () => {
     readings: extra.readings ?? { zero_degree_level: [2500, 'm'] },
   });
 
-  it('current level: plain without elevation, tooltip with it', () => {
+  it('snow line now: zero-degree level minus 300 m, site state with an elevation', () => {
     expect(climateRowZeroDegree(zdCtx(), false, 2500, 'm')).toBeNull();
     expect(climateRowZeroDegree(zdCtx(), true, '', 'm')).toBeNull();
-    expect(text(climateRowZeroDegree(zdCtx(), true, 2500, 'm'))).toBe('2,500 m');
+    expect(text(climateRowZeroDegree(zdCtx(), true, 2500, 'm'))).toBe('2,200 m');
+    expect(attr(climateRowZeroDegree(zdCtx(), true, 2500, 'm'), 'span', 'title')).toBe('Snow line about 2,200 m (estimated) · Zero-degree level 2,500 m');
     const row = climateRowZeroDegree(zdCtx({ config: { elevation: 600, title: ' Bern ' } }), true, 2500, 'm');
-    expect(attr(row, 'span', 'title')).toBe('Snow line about 2,200 m (estimated), Bern 600 m · far above you');
+    expect(attr(row, 'span', 'title')).toBe('Snow line about 2,200 m (estimated) · Zero-degree level 2,500 m · Bern 600 m · far above you');
   });
 
   it('helpers: elevation, place, metres, when, popup format', () => {
@@ -294,44 +296,49 @@ describe('zero-degree rows', () => {
     const ctx = zdCtx({ values: { zero_degree_curve: curve }, config: { elevation: 1500, forecast: {} } });
     const row = climateRowZeroDegree48h(ctx, 1600, 'm', -900, undefined, 2500);
     const title = attr(row, 'span[title]', 'title');
-    expect(title).toMatch(/^Falls/);
+    expect(title).toMatch(/^Snow down to 1,500 m from Wed 19:00 · Falls/);
     expect(title).toContain('now 2,500 m');
     expect(title).toContain('then up to 2,600 m');
-    expect(title).toContain('Snow down to 1,500 m');
     expect(attr(row, '.wsc-zd-target', 'style')).toBe('color: rgba(132, 209, 253, 1.0)');
-    expect(text(row)).toContain('❄');
+    expect(text(row)).toBe('❄ < 1,500 m Wed 19:00');
+    expect(host(row).querySelector('ha-icon')).toBeNull();
   });
 
   it('trend row: a flat curve stays between, no current value uses the curve', () => {
     vi.spyOn(Date, 'now').mockReturnValue(T0);
     const flat = [0, 6, 12].map((h, i) => ({ t: T0 + h * 3_600_000, level: [2500, 2450, 2600][i] }));
     const row = climateRowZeroDegree48h(zdCtx({ values: { zero_degree_curve: flat }, readings: {} }), 2450, 'm', 0, undefined, '');
-    expect(attr(row, 'span[title]', 'title')).toBe('Stays between 2,450 and 2,600 m');
+    expect(attr(row, 'span[title]', 'title')).toBe('Snow line about 2,150 m (estimated) · Stays between 2,450 and 2,600 m');
+    expect(text(row)).toBe('2,150 m Wed 13:00');
     expect(climateRowZeroDegree48h(zdCtx(), '', 'm', 0)).toBeNull();
   });
 
-  it('trend row without a curve: change arrow and the `at` tooltip', () => {
+  it('next row without a curve: the value as snow line, change arrow and the `at` tooltip', () => {
     const ctx = zdCtx();
     expect(attr(climateRowZeroDegree48h(ctx, 1800, 'm', 40), 'ha-icon[icon^="mdi:trending"]', 'icon')).toBe('mdi:trending-neutral');
     expect(attr(climateRowZeroDegree48h(ctx, 1800, 'm', 650), 'ha-icon[icon^="mdi:trending"]', 'icon')).toBe('mdi:trending-up');
-    expect(host(climateRowZeroDegree48h(ctx, 1800, 'm', undefined)).querySelector('[title]')).toBeNull();
+    expect(text(climateRowZeroDegree48h(ctx, 1800, 'm', undefined))).toBe('48 h 1,500 m');
+    expect(attr(climateRowZeroDegree48h(ctx, 1800, 'm', undefined), 'span[title]', 'title')).toBe('Snow line about 1,500 m (estimated)');
+    expect(text(climateRowZeroDegree48h(ctx, 'n/a', 'm', undefined))).toBe('48 h n/a m');
+    expect(host(climateRowZeroDegree48h(ctx, 'n/a', 'm', undefined)).querySelector('[title]')).toBeNull();
     const row = climateRowZeroDegree48h(ctx, 1585, 'm', -865, '2026-10-22T05:00:00Z', 2450);
-    expect(attr(row, 'span[title]', 'title')).toBe('Lowest 1,585 m Thu 07:00 · now 2,450 m');
-    expect(attr(climateRowZeroDegree48h(ctx, 1585, 'm', -865, 'garbage'), 'span[title]', 'title')).toBeUndefined();
+    expect(attr(row, 'span[title]', 'title')).toBe('Snow line about 1,290 m (estimated) · Lowest 1,585 m Thu 07:00 · now 2,450 m');
+    expect(attr(climateRowZeroDegree48h(ctx, 1585, 'm', -865, 'garbage'), 'span[title]', 'title')).toBe('Snow line about 1,290 m (estimated)');
   });
 
   // Feet sensors (#507): the classification runs on metres, the texts stay in feet.
   const trendIcon = (row) => attr(row, 'ha-icon[icon^="mdi:trending"]', 'icon');
 
-  it('current level in feet: snow line in metres, site state from metres', () => {
+  it('snow line now in feet: 300 m in feet, rounded to 10 ft, site state from metres', () => {
     const ctx = zdCtx({ config: { elevation: 2000 }, readings: { zero_degree_level: [8200, 'ft'] } });
     const row = climateRowZeroDegree(ctx, true, 8200, 'ft');
-    expect(text(row)).toBe('8,200 ft');
+    // 8200 ft − 984.25 ft = 7215.7 ft
+    expect(text(row)).toBe('7,220 ft');
     expect(attr(row, 'ha-icon', 'icon')).toBe('mdi:snowflake-alert');
-    expect(attr(row, 'span', 'title')).toBe('Snow line about 2,199 m (estimated), 2,000 m · just above you');
+    expect(attr(row, 'span', 'title')).toBe('Snow line about 7,220 ft (estimated) · Zero-degree level 8,200 ft · 2,000 m · just above you');
   });
 
-  it('current level with an unknown unit: plain row', () => {
+  it('snow line now with an unknown unit: the level as reported, plain row', () => {
     const ctx = zdCtx({ config: { elevation: 2000 }, readings: { zero_degree_level: [8200, 'foo'] } });
     const row = climateRowZeroDegree(ctx, true, 8200, 'foo');
     expect(attr(row, 'ha-icon', 'icon')).toBe('mdi:snowflake-thermometer');
@@ -354,7 +361,7 @@ describe('zero-degree rows', () => {
     const ftCurve = [{ t: T0, level: 7000 }, { t: T0 + 10 * 3_600_000, level: 6400 }];
     const ctx = zdCtx({ values: { zero_degree_curve: ftCurve, zero_degree_48h_unit: 'ft' }, readings: {} });
     const row = climateRowZeroDegree48h(ctx, 6400, 'ft', -600);
-    expect(attr(row, 'span[title]', 'title')).toBe('Stays between 6,400 and 7,000 ft');
+    expect(attr(row, 'span[title]', 'title')).toBe('Snow line about 5,420 ft (estimated) · Stays between 6,400 and 7,000 ft');
   });
 
   it('trend row in feet: targets print the sensor figures, not a metre round trip', () => {
@@ -365,7 +372,7 @@ describe('zero-degree rows', () => {
       readings: { zero_degree_level: [8200, 'ft'] },
     });
     const title = attr(climateRowZeroDegree48h(ctx, 5000, 'ft', -3200, undefined, 8200), 'span[title]', 'title');
-    expect(title).toMatch(/^Falls fast to 5,000 ft/);
+    expect(title).toMatch(/^Snow line about 4,020 ft \(estimated\) · Falls fast to 5,000 ft/);
     expect(title).toContain('now 8,200 ft');
   });
 
@@ -381,6 +388,122 @@ describe('zero-degree rows', () => {
     vi.spyOn(Date, 'now').mockReturnValue(T0 + 48 * 3_600_000);
     const ctx = zdCtx({ values: { zero_degree_curve: curve }, readings: {} });
     expect(text(climateRowZeroDegree48h(ctx, 1600, 'm', -900))).toContain('48 h');
+  });
+});
+
+// #605 acceptance: the real MeteoSwiss forecast of 2026-12-31, its
+// `zero_degree_level` as the 48 h sensor's curve; site 581 m, Europe/Zurich.
+describe('snow-line rows with the 2026-12-31 forecast (#605)', () => {
+  const HOURS = JSON.parse(fs.readFileSync('tests/fixtures/meteoswiss-hourly-full-2026-12-31.json', 'utf8'));
+  const CURVE = HOURS.map((h) => ({ t: Date.parse(h.datetime), level: h.zero_degree_level }));
+  const FT = 3.28084;
+  const nowAt = (iso) => vi.spyOn(Date, 'now').mockReturnValue(Date.parse(iso));
+  // `in` rather than defaults: a test passes `undefined` on purpose.
+  const snowCtx = ({ level, curve = CURVE, unit = 'm', ...o }) => makeCtx({
+    config: {
+      use_12hour_format: false, elevation: 'elevation' in o ? o.elevation : 581, forecast: {},
+      sensors: { zero_degree_level: 'sensor.z', zero_degree_level_48h: 'sensor.z48' },
+    },
+    values: { zero_degree_48h_unit: unit, zero_degree_curve: curve, zero_degree_hours: 'hours' in o ? o.hours : HOURS },
+    readings: { zero_degree_level: [level, unit] },
+  });
+  const row1 = (ctx, level, unit = 'm') => climateRowZeroDegree(ctx, true, level, unit);
+  const row2 = (ctx, level, unit = 'm') => climateRowZeroDegree48h(ctx, 1000, unit, 0, undefined, level);
+  const icon = (tpl) => attr(tpl, 'ha-icon', 'icon');
+  const style = (tpl) => attr(tpl, '.wsc-zd-target', 'style');
+  const withLevels = (fromIso, level, count = Infinity) => {
+    const from = Date.parse(fromIso);
+    return CURVE.map((p) => (p.t >= from && p.t < from + count * 3_600_000 ? { ...p, level } : p));
+  };
+
+  it('snow comes down to the site: the first wet hour, not the dry Fri 05:00', () => {
+    nowAt('2026-12-31T09:15:00Z');
+    const ctx = snowCtx({ level: 1265 });
+    expect(text(row1(ctx, 1265))).toBe('970 m');
+    expect(icon(row1(ctx, 1265))).toBe('mdi:snowflake-thermometer');
+    const row = row2(ctx, 1265);
+    expect(text(row)).toBe('❄ < 580 m Sat 12:00');
+    expect(style(row)).toBe('color: rgba(132, 209, 253, 1.0)');
+    expect(host(row).querySelector('ha-icon')).toBeNull();
+    expect(attr(row, 'span[title]', 'title')).toMatch(/^Snow down to 581 m from Sat 12:00 · Falls to 876 m Fri 06:00 · now 1,265 m/);
+    expect(attr(row, 'span[title]', 'aria-label')).toBe(attr(row, 'span[title]', 'title'));
+  });
+
+  it('a dry forecast: the 48 h trend as snow line, no snowflake, no colour', () => {
+    nowAt('2026-12-31T09:15:00Z');
+    const dry = HOURS.map((h) => ({ ...h, precipitation: 0 }));
+    const row = row2(snowCtx({ level: 1265, hours: dry }), 1265);
+    expect(text(row)).toBe('580 m Fri 06:00');
+    expect(icon(row)).toBe('mdi:arrow-bottom-right');
+    expect(style(row)).toBeFalsy();
+    expect(attr(row, 'span[title]', 'title')).toMatch(/^Snow line about 580 m \(estimated\) · Falls to 876 m Fri 06:00/);
+  });
+
+  it('snow line at the site and no rise in the data: step 3', () => {
+    nowAt('2027-01-02T12:15:00Z');
+    const ctx = snowCtx({ level: 863 });
+    expect(text(row1(ctx, 863))).toBe('560 m');
+    expect(icon(row1(ctx, 863))).toBe('mdi:snowflake');
+    const row = row2(ctx, 863);
+    expect(text(row)).toBe('170 m Sun 23:00');
+    expect(text(row)).not.toContain('❄');
+    expect(style(row)).toBeFalsy();
+  });
+
+  it('snow line rises above the site for three hours: > site', () => {
+    nowAt('2027-01-02T12:15:00Z');
+    const row = row2(snowCtx({ level: 863, curve: withLevels('2027-01-03T13:00:00Z', 950) }), 863);
+    expect(text(row)).toBe('> 580 m Sun 14:00');
+    expect(icon(row)).toBe('mdi:arrow-top-right');
+    expect(style(row)).toBeFalsy();
+    expect(attr(row, 'span[title]', 'title')).toMatch(/^Snow line above 581 m from Sun 14:00 · /);
+    // One warm hour followed by lower ones is no rise.
+    const once = row2(snowCtx({ level: 863, curve: withLevels('2027-01-03T13:00:00Z', 950, 1) }), 863);
+    expect(text(once)).not.toContain('>');
+  });
+
+  it('without an hourly forecast the snow line alone decides', () => {
+    nowAt('2026-12-31T09:15:00Z');
+    expect(text(row2(snowCtx({ level: 1265, hours: [] }), 1265))).toBe('❄ < 580 m Fri 05:00');
+    expect(text(row2(snowCtx({ level: 1265, hours: undefined }), 1265))).toBe('❄ < 580 m Fri 05:00');
+    // Hours the forecast does not cover count as dry.
+    const short = HOURS.filter((h) => h.datetime < '2027-01-02');
+    expect(text(row2(snowCtx({ level: 1265, hours: short }), 1265))).toBe('580 m Fri 06:00');
+  });
+
+  it('without a probability the amount alone decides', () => {
+    nowAt('2026-12-31T09:15:00Z');
+    // Fri 05:00 with 0.5 mm at 24 %: no event; the same without a probability: one.
+    const wetFri = HOURS.map((h) => (h.datetime.startsWith('2027-01-01T04') ? { ...h, precipitation: 0.5 } : h));
+    expect(text(row2(snowCtx({ level: 1265, hours: wetFri }), 1265))).toBe('❄ < 580 m Sat 12:00');
+    const noPct = wetFri.map(({ precipitation_probability, ...h }) => h);
+    expect(text(row2(snowCtx({ level: 1265, hours: noPct }), 1265))).toBe('❄ < 580 m Fri 05:00');
+  });
+
+  it('without an elevation: only step 3, and no site in the row-1 tooltip', () => {
+    nowAt('2026-12-31T09:15:00Z');
+    const ctx = snowCtx({ level: 1265, elevation: undefined });
+    expect(text(row2(ctx, 1265))).toBe('580 m Fri 06:00');
+    expect(icon(row1(ctx, 1265))).toBe('mdi:snowflake-thermometer');
+    expect(attr(row1(ctx, 1265), 'span', 'title')).toBe('Snow line about 970 m (estimated) · Zero-degree level 1,265 m');
+  });
+
+  it('without a curve: the fallback row, its level as snow line', () => {
+    const ctx = snowCtx({ level: 1265, curve: null });
+    expect(text(climateRowZeroDegree48h(ctx, 876, 'm', -389))).toBe('48 h 580 m');
+  });
+
+  it('a sensor in feet: 300 m in feet, rounded to 10 ft, the site in feet', () => {
+    nowAt('2026-12-31T09:15:00Z');
+    const ftCurve = CURVE.map((p) => ({ t: p.t, level: Math.round(p.level * FT) }));
+    const level = Math.round(1265 * FT);
+    const ctx = snowCtx({ level, curve: ftCurve, unit: 'ft' });
+    // 4150 ft − 984.25 ft = 3165.7 ft; 581 m = 1906.2 ft.
+    expect(text(row1(ctx, level, 'ft'))).toBe('3,170 ft');
+    expect(text(row2(ctx, level, 'ft'))).toBe('❄ < 1,910 ft Sat 12:00');
+    const dry = HOURS.map((h) => ({ ...h, precipitation: 0 }));
+    // 876 m = 2874 ft; − 984.25 ft = 1889.7 ft.
+    expect(text(row2(snowCtx({ level, curve: ftCurve, unit: 'ft', hours: dry }), level, 'ft'))).toBe('1,890 ft Fri 06:00');
   });
 });
 
