@@ -61,13 +61,15 @@ kind (and the time of a change, if one is shown).
 
 How the kind is decided:
 
-- **Right now.** Your station's temperature comes first: above 3 °C it
-  is rain, at or below 0 °C it is snow. These are the same thresholds
-  the card uses for its own weather icon, so `condition_mapping.snow_max_c`
-  and `snow_rain_max_c` change them too. In between, or without a
-  temperature sensor, the hourly forecast for the current hour decides,
-  then the weather entity's current condition. If neither says, it is
-  sleet in between and rain without a temperature.
+- **Right now.** The forecast symbol comes first: the hourly forecast
+  for the current hour decides, then the weather entity's current
+  condition. This is the same rule that announces a coming change, so
+  the row never contradicts itself. Only when neither says anything does
+  your station's temperature decide: above 3 °C it is rain, at or below
+  0 °C snow, sleet in between. These are the same thresholds the card
+  uses for its own weather icon, so `condition_mapping.snow_max_c` and
+  `snow_rain_max_c` change them too. Without a temperature sensor it is
+  rain.
 - **Next event.** The forecast hour that holds the time the sensor
   reports. If that hour says nothing, the icon stays as before.
 - **Turns to sleet or snow.** Only while it is precipitating: the first

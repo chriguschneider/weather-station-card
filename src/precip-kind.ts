@@ -75,16 +75,22 @@ export interface KindNowInputs {
   thresholds: SnowThresholds;
 }
 
-/** What is falling right now, given that something is. */
+/** Kind from the measured temperature alone: above `snow_rain_max_c`
+ *  rain, at or below `snow_max_c` snow, in between sleet. */
+export function kindFromTemperature(tempC: number, thresholds: SnowThresholds): PrecipKind {
+  if (tempC > thresholds.snow_rain_max_c) return 'rain';
+  if (tempC <= thresholds.snow_max_c) return 'snow';
+  return 'sleet';
+}
+
+/** What is falling right now, given that something is. The forecast
+ *  symbol decides first so the row agrees with the hour it announces;
+ *  the temperature only decides when no symbol says anything. */
 export function kindNow({ tempC, hours, weatherState, now, thresholds }: KindNowInputs): PrecipKind {
-  if (tempC !== null) {
-    if (tempC > thresholds.snow_rain_max_c) return 'rain';
-    if (tempC <= thresholds.snow_max_c) return 'snow';
-  }
   const fromForecast = kindFromCondition(hourContaining(hours, now)?.condition)
     ?? kindFromCondition(weatherState);
   if (fromForecast) return fromForecast;
-  return tempC !== null ? 'sleet' : 'rain';
+  return tempC !== null ? kindFromTemperature(tempC, thresholds) : 'rain';
 }
 
 /** Kind of the forecast hour holding the next event; null when unknown. */

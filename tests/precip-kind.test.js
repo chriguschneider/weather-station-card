@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {
   kindFromCondition,
   kindNow,
+  kindFromTemperature,
   nextEventKind,
   turnsSnowierAt,
   precipKindIcon,
@@ -48,16 +49,37 @@ describe('the real MeteoSwiss forecast', () => {
   });
 });
 
+describe('kindFromTemperature', () => {
+  it('rain above snow_rain_max_c, snow at or below snow_max_c, sleet between', () => {
+    expect(kindFromTemperature(3.1, T)).toBe('rain');
+    expect(kindFromTemperature(3, T)).toBe('sleet');
+    expect(kindFromTemperature(0.1, T)).toBe('sleet');
+    expect(kindFromTemperature(0, T)).toBe('snow');
+  });
+});
+
 describe('kindNow', () => {
   const now = at('10:30');
 
-  it('above snow_rain_max_c is rain, even in a snowy hour', () => {
-    expect(kindNow({ tempC: 3.1, hours: [hour('10:00', 'snowy')], now, thresholds: T })).toBe('rain');
+  it('the forecast symbol beats the temperature', () => {
+    expect(kindNow({ tempC: 4, hours: [hour('10:00', 'snowy')], now, thresholds: T })).toBe('snow');
+    expect(kindNow({ tempC: -1, hours: [hour('10:00', 'rainy')], now, thresholds: T })).toBe('rain');
   });
 
-  it('at or below snow_max_c is snow, even in a rainy hour', () => {
-    expect(kindNow({ tempC: 0, hours: [hour('10:00', 'rainy')], now, thresholds: T })).toBe('snow');
-    expect(kindNow({ tempC: -4, hours: [hour('10:00', 'rainy')], now, thresholds: T })).toBe('snow');
+  it('18:15Z at 3.3 °C with a snowy-rainy hour is sleet (real fixture)', () => {
+    expect(kindNow({ tempC: 3.3, hours: HOURS, now: at('18:15'), thresholds: T })).toBe('sleet');
+  });
+
+  it('dry hour and dry state: the temperature decides', () => {
+    expect(kindNow({ tempC: -1, hours: [hour('10:00', 'cloudy')], weatherState: 'cloudy', now, thresholds: T })).toBe('snow');
+  });
+
+  it('dry hour, precipitating state: the state beats the temperature', () => {
+    expect(kindNow({ tempC: 2, hours: [hour('10:00', 'cloudy')], weatherState: 'rainy', now, thresholds: T })).toBe('rain');
+  });
+
+  it('nothing known is rain', () => {
+    expect(kindNow({ tempC: null, hours: [], now, thresholds: T })).toBe('rain');
   });
 
   it('follows condition_mapping overrides of the thresholds', () => {
@@ -66,9 +88,7 @@ describe('kindNow', () => {
     expect(kindNow({ tempC: 1, hours: [], now, thresholds: t })).toBe('snow');
   });
 
-  it('in between, the forecast hour decides, then the entity state, then sleet', () => {
-    expect(kindNow({ tempC: 1.5, hours: [hour('10:00', 'snowy')], now, thresholds: T })).toBe('snow');
-    expect(kindNow({ tempC: 1.5, hours: [hour('10:00', 'rainy')], now, thresholds: T })).toBe('rain');
+  it('a dry hour falls through to the entity state, then to sleet by temperature', () => {
     expect(kindNow({ tempC: 1.5, hours: [hour('10:00', 'cloudy')], weatherState: 'snowy', now, thresholds: T })).toBe('snow');
     expect(kindNow({ tempC: 1.5, hours: [], weatherState: 'cloudy', now, thresholds: T })).toBe('sleet');
   });

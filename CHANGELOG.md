@@ -8,7 +8,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The *Next rain* row now tells rain, sleet and snow apart. Sleet and snow get their own icon, and while it rains the row shows when it turns to sleet or snow, for example `Now · ~19:00` with a snow icon. The kind comes from your station's temperature and the weather entity's hourly forecast. In the daily view the card fetches that hourly forecast in addition when the row is shown. Nothing to do.
+- The *Next rain* row now tells rain, sleet and snow apart. Sleet and snow get their own icon, and while it rains the row shows when it turns to sleet or snow, for example `Now · ~19:00` with a snow icon. The kind comes from the weather entity's forecast symbol first; your station's temperature decides only when the forecast says nothing. In the daily view the card fetches that hourly forecast in addition when the row is shown. Nothing to do.
 
 ### Changed
 
