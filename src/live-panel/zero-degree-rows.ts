@@ -274,6 +274,23 @@ export function climateRowZeroDegree48h(
   return html`<span title=${title} aria-label=${title}>${row}</span>`;
 }
 
+// The `at` tooltip of the fallback row: the lowest zero-degree level
+// with weekday / time, and the current level. Empty without a valid `at`.
+function lowestParts(ctx: LivePanelCtx, text: string, unit: string | undefined, at?: string, nowValue?: unknown): string[] {
+  const atDate = at ? new Date(at) : null;
+  if (!atDate || Number.isNaN(atDate.getTime())) return [];
+  const when = getDateTimeFormat(ctx.language, {
+    weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: ctx.config.use_12hour_format,
+    timeZone: ctx.calendar.timeZone,
+  }).format(atDate);
+  const parts = [`${ctx.str('zero_degree_lowest')} ${text} ${when}`];
+  if (isPresent(nowValue)) {
+    const nowText = formatEntityNumber(ctx, attrEntity(ctx.config, CURRENT, false), nowValue, { unit });
+    parts.push(`${ctx.str('next_rain_now').toLowerCase()} ${nowText}`);
+  }
+  return parts;
+}
+
 // Next row without a usable curve: the value as snow line + arrow from
 // the `change` attribute (within ±100 m counts as steady, #333). An
 // unknown unit shows the value as reported, without an arrow. An `at`
@@ -299,18 +316,7 @@ export function zeroDegree48hFallback(
   }
   const parts: string[] = [];
   if (metres !== null) parts.push(ctx.str('zero_degree_snow_line').replace('{level}', shown));
-  const atDate = at ? new Date(at) : null;
-  if (atDate && !Number.isNaN(atDate.getTime())) {
-    const when = getDateTimeFormat(ctx.language, {
-      weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: ctx.config.use_12hour_format,
-      timeZone: ctx.calendar.timeZone,
-    }).format(atDate);
-    parts.push(`${ctx.str('zero_degree_lowest')} ${text} ${when}`);
-    if (isPresent(nowValue)) {
-      const nowText = formatEntityNumber(ctx, attrEntity(ctx.config, CURRENT, false), nowValue, { unit });
-      parts.push(`${ctx.str('next_rain_now').toLowerCase()} ${nowText}`);
-    }
-  }
+  parts.push(...lowestParts(ctx, text, unit, at, nowValue));
   const title = parts.join(' · ');
   const row = html`${ctx.zeroDegreeLink(eid,
     html`<ha-icon icon="mdi:snowflake-thermometer"></ha-icon> <small>48 h</small> ${shown}${trendIcon ? html` <ha-icon icon="${trendIcon}"></ha-icon>` : ''}`)}`;
