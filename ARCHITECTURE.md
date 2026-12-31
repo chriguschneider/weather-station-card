@@ -253,6 +253,14 @@ src/
 │                              `checked_until`) and formats the
 │                              countdown card-side. Pure.
 │
+├── precip-kind.ts             (#603)  Rain, sleet or snow for the
+│                              next-rain row: station temperature
+│                              against the classifier's snow thresholds,
+│                              then the hourly forecast. Pure. The daily
+│                              view gets its hours from a second, hourly
+│                              subscription in data-source-controller.ts
+│                              that never feeds the chart.
+│
 ├── zero-degree-trend.ts       (#333)  Zero-degree rows: 48 h trend of
 │                              the 0 °C isotherm and the snow line
 │                              relative to the location. Pure, metres.
