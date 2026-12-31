@@ -46,14 +46,14 @@ export function singleKind(kind: PrecipKind): PrecipShares {
  *  scaled back to 1. Null when nothing is left. */
 export function sharesFromAmounts(amounts: Amounts): PrecipShares | null {
   const total = KINDS.reduce((s, k) => s + Math.max(0, amounts[k]), 0);
-  if (!(total > 0)) return null;
+  if (total <= 0) return null;
   const kept = zero();
   for (const k of KINDS) {
     const share = Math.max(0, amounts[k]) / total;
     if (share >= MIN_SHARE) kept[k] = share;
   }
   const keptTotal = KINDS.reduce((s, k) => s + kept[k], 0);
-  if (!(keptTotal > 0)) return null;
+  if (keptTotal <= 0) return null;
   return { rain: kept.rain / keptTotal, sleet: kept.sleet / keptTotal, snow: kept.snow / keptTotal };
 }
 
@@ -175,7 +175,7 @@ export interface StationHour {
 export function stationDayShares(hours: ReadonlyArray<StationHour>, thresholds: SnowThresholds): PrecipShares {
   const mm = zero();
   for (const h of hours) {
-    if (h.mm === null || !(h.mm > 0)) continue;
+    if (h.mm === null || h.mm <= 0) continue;
     const kind = h.tempC !== null ? kindFromTemperature(h.tempC, thresholds) : 'rain';
     mm[kind] += h.mm;
   }

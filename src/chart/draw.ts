@@ -157,6 +157,23 @@ function toAlignedData(
 const LINE_WIDTH = 2;
 const FORECAST_DASH = [10, 6];
 
+/** Width (share of the column) and position of bar series `barIdx` of
+ *  `barCount`. Grouped: precip takes the left half of the column,
+ *  sunshine the right; `barPercentage` shrinks a half (0.8 → 40 %).
+ *  Standalone bars use the full `barPercentage`, centred. */
+export function barLayout(
+  barPercentage: unknown,
+  barCount: number,
+  barIdx: number,
+): { sizeFactor: number; align: -1 | 0 | 1 } {
+  const rawPct = typeof barPercentage === 'number' ? barPercentage : 0.8;
+  const grouped = barCount > 1;
+  return {
+    sizeFactor: grouped ? Math.min(rawPct, 1) * 0.5 : rawPct,
+    align: grouped ? (barIdx === 0 ? -1 : 1) : 0,
+  };
+}
+
 /** Build the `series` array uPlot consumes. Bar series route per-bar
  *  fill/stroke arrays through `disp`; line series use the spline path.
  *  Multiple bar series sit side by side in a column via `align`
@@ -223,13 +240,7 @@ function buildSeries(
       const strokeArr = Array.isArray(ds.borderColor) ? ds.borderColor : null;
       const singleFill = typeof ds.backgroundColor === 'string' ? ds.backgroundColor : textColor;
       const singleStroke = typeof ds.borderColor === 'string' ? ds.borderColor : singleFill;
-      const grouped = barCount > 1;
-      const rawPct = typeof ds.barPercentage === 'number' ? ds.barPercentage : 0.8;
-      // Grouped: precip takes the left half of the column, sunshine the
-      // right; `barPercentage` shrinks a half (0.8 → 40 %). Standalone
-      // bars use the full `barPercentage`, centred.
-      const sizeFactor = grouped ? Math.min(rawPct, 1) * 0.5 : rawPct;
-      const align: -1 | 0 | 1 = grouped ? (barIdx === 0 ? -1 : 1) : 0;
+      const { sizeFactor, align } = barLayout(ds.barPercentage, barCount, barIdx);
       const barsFactory = uPlot.paths.bars as uPlot.Series.BarsPathBuilderFactory;
       const barOpts: uPlot.Series.BarsPathBuilderOpts = {
         size: [sizeFactor, Infinity, 1],
@@ -590,6 +601,22 @@ export function buildChart(target: HTMLElement, opts: BuildChartOpts): UplotChar
     u.ctx.setTransform(superSample, 0, 0, superSample, 0, 0);
   };
 
+  // uPlot draws in device px without ctx.scale(); plugins draw in CSS
+  // px, so scale by pxRatio around the plugin calls.
+  const runScaled = (u: uPlot, run: (shim: ChartLike) => void): void => {
+    const shim = buildChartLikeShim(u, columnCount, datasets, scaleState);
+    const c = u.ctx;
+    const pr = uPlot.pxRatio;
+    c.save();
+    if (pr !== 1) c.scale(pr, pr);
+    run(shim);
+    c.restore();
+  };
+  // Bars come first in the series (buildSeries); the last bar series is
+  // at this index, so its drawSeries ends the bars.
+  const lastBarSeries = datasets.filter((d) => d.type === 'bar').length;
+  const barPlugins = plugins.filter((p) => p.afterBarsDraw);
+
   // Runs the plugins against a fresh ChartLike on every uPlot draw: all
   // afterDatasetsDraw hooks first, then all afterDraw hooks.
   const uplotPlugin: uPlot.Plugin = {
@@ -598,21 +625,21 @@ export function buildChart(target: HTMLElement, opts: BuildChartOpts): UplotChar
       // covers the resize path, where uPlot resets the buffer.
       setSize: (u) => { applySuperSample(u); },
       drawClear: (u) => { applySuperSample(u); },
+      drawSeries: (u, seriesIdx) => {
+        if (seriesIdx !== lastBarSeries || !barPlugins.length) return;
+        runScaled(u, (shim) => {
+          for (const p of barPlugins) p.afterBarsDraw?.(shim);
+        });
+      },
       draw: (u) => {
-        const shim = buildChartLikeShim(u, columnCount, datasets, scaleState);
-        // uPlot draws in device px without ctx.scale(); plugins draw in
-        // CSS px, so scale by pxRatio around the plugin calls.
-        const c = u.ctx;
-        const pr = uPlot.pxRatio;
-        c.save();
-        if (pr !== 1) c.scale(pr, pr);
-        for (const p of plugins) {
-          if (p.afterDatasetsDraw) p.afterDatasetsDraw(shim);
-        }
-        for (const p of plugins) {
-          if (p.afterDraw) p.afterDraw(shim);
-        }
-        c.restore();
+        runScaled(u, (shim) => {
+          for (const p of plugins) {
+            if (p.afterDatasetsDraw) p.afterDatasetsDraw(shim);
+          }
+          for (const p of plugins) {
+            if (p.afterDraw) p.afterDraw(shim);
+          }
+        });
       },
     },
   };
