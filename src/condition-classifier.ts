@@ -110,6 +110,18 @@ const HOURLY_PRECIP_OVERRIDES: Partial<ConditionThresholds> = Object.freeze({
   exceptional_precip_mm: 30,
 });
 
+/** The thresholds in force for a period: defaults, the hourly
+ *  precipitation table for 'hour', then the user's `condition_mapping`. */
+export function conditionThresholds(
+  overrides: ConditionThresholdOverrides = {},
+  period: Period = 'day',
+): ConditionThresholds {
+  const periodDefaults: ConditionThresholds = period === 'hour'
+    ? { ...DEFAULTS, ...HOURLY_PRECIP_OVERRIDES }
+    : DEFAULTS;
+  return { ...periodDefaults, ...overrides };
+}
+
 /** Theoretical clear-sky illuminance at solar noon in lux. Based on
  *  cos(zenith) × 110 000 lx, with zenith = |lat − declination| at solar
  *  noon. Reference: AMS Glossary "Solar elevation"; IES Lighting
@@ -181,10 +193,7 @@ export function classifyDay(
   overrides: ConditionThresholdOverrides = {},
   period: Period = 'day',
 ): ConditionId {
-  const periodDefaults: ConditionThresholds = period === 'hour'
-    ? { ...DEFAULTS, ...HOURLY_PRECIP_OVERRIDES }
-    : DEFAULTS;
-  const t: ConditionThresholds = { ...periodDefaults, ...overrides };
+  const t = conditionThresholds(overrides, period);
 
   const {
     temp_max,

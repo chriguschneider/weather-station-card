@@ -445,3 +445,104 @@ describe('DataSourceController — availability scan', () => {
     expect(ctrl.missingSensors).toEqual([]);
   });
 });
+
+// #603: the next-rain row needs hours; the daily chart has none.
+describe('DataSourceController — hourly forecast for the next-rain row', () => {
+  const WX = (features) => ({ state: 'rainy', attributes: { supported_features: features } });
+  const HASS_WX = {
+    ...HASS,
+    states: { ...HASS.states, 'weather.home': WX(3), 'weather.other': WX(3), 'weather.daily_only': WX(1) },
+  };
+  const ROW = { show_attributes: true, show_next_rain: true, sensors: { temperature: 'sensor.t', pressure: 'sensor.p', next_rain: 'sensor.nr' } };
+  const hourlySubs = () => sources.forecast.filter((s) => s.config.forecast?.type === 'hourly' && !s.config.sensors);
+  const HOUR = { datetime: '2026-12-31T18:00:00+00:00', condition: 'snowy-rainy', precipitation: 0.3, precipitation_probability: 78 };
+
+  it('opens a second subscription in the daily view with the row shown and hourly support', () => {
+    const { host, ctrl } = makeHost({ ...ROW, forecast: { type: 'daily' } });
+    ctrl.hostConnected();
+    ctrl.sync(HASS_WX);
+    expect(sources.forecast).toHaveLength(2);
+    // The chart's own subscription comes first, so the hourly one never delays it.
+    expect(sources.forecast[0]).toBe(ctrl.forecastSource);
+    const [hourly] = hourlySubs();
+    expect(hourly.config).toEqual({ weather_entity: 'weather.home', forecast: { type: 'hourly' } });
+
+    let notified = 0;
+    host.onHourlyForecast = () => { notified += 1; };
+    hourly.cb({ forecast: [HOUR] });
+    expect(ctrl.hourlyForecast).toEqual([HOUR]);
+    expect(notified).toBe(1);
+    // An identical payload (HA fans it out on every resubscribe) is ignored.
+    hourly.cb({ forecast: [{ ...HOUR }] });
+    expect(notified).toBe(1);
+    // Chart data and its caches stay untouched.
+    expect(ctrl.forecastData).toEqual([]);
+    expect(ctrl.forecastReady).toBe(false);
+    expect(window.localStorage.length).toBe(0);
+    expect(host.sourceData).toBe(0);
+
+    // A later sync keeps the one subscription and hands it the new hass.
+    const next = { ...HASS_WX };
+    ctrl.sync(next);
+    expect(hourlySubs()).toHaveLength(1);
+    expect(hourly.hass).toBe(next);
+
+    ctrl.hostDisconnected();
+    expect(hourly.unsubscribed).toBe(true);
+    expect(ctrl.hourlyForecast).toEqual([]);
+    // No callback into a card that is going away.
+    expect(notified).toBe(1);
+  });
+
+  it('closes and reopens on a changed weather_entity', () => {
+    const { host, ctrl } = makeHost({ ...ROW, forecast: { type: 'daily' } });
+    ctrl.sync(HASS_WX);
+    const [first] = hourlySubs();
+    const old = host.config;
+    host.config = { ...host.config, weather_entity: 'weather.other' };
+    host._hass = HASS_WX;
+    ctrl.invalidate(old);
+    expect(first.unsubscribed).toBe(true);
+    const all = hourlySubs();
+    expect(all).toHaveLength(2);
+    expect(all[1].config.weather_entity).toBe('weather.other');
+    // A late event of the closed subscription is dropped.
+    first.cb({ forecast: [HOUR] });
+    expect(ctrl.hourlyForecast).toEqual([]);
+  });
+
+  it('closes once the row is no longer shown', () => {
+    const { host, ctrl } = makeHost({ ...ROW, forecast: { type: 'daily' } });
+    ctrl.sync(HASS_WX);
+    const [hourly] = hourlySubs();
+    const old = host.config;
+    host.config = { ...host.config, show_next_rain: false };
+    host._hass = HASS_WX;
+    ctrl.invalidate(old);
+    expect(hourly.unsubscribed).toBe(true);
+  });
+
+  it('closes on a time-zone change', () => {
+    const { ctrl } = makeHost({ ...ROW, forecast: { type: 'daily' } });
+    ctrl.sync(HASS_WX);
+    const [hourly] = hourlySubs();
+    ctrl.syncCalendar('America/New_York');
+    expect(hourly.unsubscribed).toBe(true);
+  });
+
+  it.each(['hourly', 'today'])('opens none in the %s view and hands over the chart data', (type) => {
+    const { ctrl } = makeHost({ ...ROW, forecast: { type } });
+    ctrl.sync(HASS_WX);
+    expect(sources.forecast).toHaveLength(1);
+    sources.forecast[0].cb({ forecast: [HOUR] });
+    expect(ctrl.hourlyForecast).toEqual([HOUR]);
+  });
+
+  it('opens none without the row, without hourly support or without an entity state', () => {
+    makeHost({ forecast: { type: 'daily' } }).ctrl.sync(HASS_WX);
+    makeHost({ ...ROW, show_attributes: false, forecast: { type: 'daily' } }).ctrl.sync(HASS_WX);
+    makeHost({ ...ROW, weather_entity: 'weather.daily_only', forecast: { type: 'daily' } }).ctrl.sync(HASS_WX);
+    makeHost({ ...ROW, forecast: { type: 'daily' } }).ctrl.sync(HASS);
+    expect(hourlySubs()).toHaveLength(0);
+  });
+});

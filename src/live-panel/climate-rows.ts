@@ -139,14 +139,20 @@ export function climateRowPrecip(
 
 // Next-rain row (`sensors.next_rain`). The tooltip names which horizon
 // answered, so a forecast "~17:00" is never read as a radar observation.
+// While it rains, a turn to sleet or snow follows as `· <icon> ~19:00`.
 export function climateRowNextRain(
   ctx: LivePanelCtx,
   text: string | undefined,
   icon: string | undefined,
   title: string | undefined,
+  changeIcon?: string,
+  changeText?: string,
 ) {
   if (!text) return null;
   const eid = attrEntity(ctx.config, 'next_rain', false);
+  const change = changeText
+    ? html` · <ha-icon icon="${changeIcon}"></ha-icon> ${changeText}`
+    : '';
   return html`<span title=${title} aria-label=${title || text}>${ctx.entityLink(eid,
-    html`<ha-icon icon="${icon}"></ha-icon> ${text}`)}</span>`;
+    html`<ha-icon icon="${icon}"></ha-icon> ${text}${change}`)}</span>`;
 }

@@ -58,6 +58,9 @@ export interface LiveValues {
   next_rain_text?: string;
   next_rain_icon?: string;
   next_rain_title?: string;
+  /** Icon and `~19:00` of the turn to sleet / snow; '' without one. */
+  next_rain_change_icon?: string;
+  next_rain_change_text?: string;
   pressureDelta3h?: number | null;
 }
 
