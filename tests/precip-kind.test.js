@@ -9,6 +9,7 @@ import {
   turnsSnowierAt,
   precipKindIcon,
   hourContaining,
+  expectsPrecip,
 } from '../src/precip-kind.js';
 import { conditionThresholds } from '../src/condition-classifier.js';
 
@@ -165,5 +166,15 @@ describe('nextEventKind / hourContaining / icons', () => {
     expect(precipKindIcon('sleet')).toBe('mdi:weather-snowy-rainy');
     expect(precipKindIcon('rain')).toBeNull();
     expect(precipKindIcon(null)).toBeNull();
+  });
+});
+
+describe('expectsPrecip (#605)', () => {
+  it('needs 0.1 mm and 50 %; without a probability the amount alone decides', () => {
+    expect(expectsPrecip({ precipitation: 0.1, precipitation_probability: 50 })).toBe(true);
+    expect(expectsPrecip({ precipitation: 0.09, precipitation_probability: 100 })).toBe(false);
+    expect(expectsPrecip({ precipitation: 2, precipitation_probability: 49 })).toBe(false);
+    expect(expectsPrecip({ precipitation: 0.1 })).toBe(true);
+    expect(expectsPrecip({ precipitation_probability: 100 })).toBe(false);
   });
 });

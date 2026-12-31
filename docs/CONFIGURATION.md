@@ -220,8 +220,8 @@ matching attribute on `weather_entity`)
 | `show_wind_direction` | bool | opt-out (`true` when value present) | Wind-direction arrow. |
 | `show_wind_speed` | bool | opt-out (`true` when value present) | Wind-speed value. |
 | `show_wind_gust_speed` | bool | `false` | Gust speed (opt-in, requires `sensors.gust_speed` or weather-entity attribute). |
-| `show_zero_degree_level` | bool | `false` | Zero-degree level (opt-in, requires `sensors.zero_degree_level`). Renders in the climate column after precipitation; use `attributes_layout` to place it elsewhere. Formatted through HA's entity formatter (display precision, number locale) when available. *(since v2.5)* |
-| `show_zero_degree_level_48h` | bool | `false` | Zero-degree level in 48 h (opt-in, requires `sensors.zero_degree_level_48h`). Renders in the climate column after the zero-degree level, marked "48 h"; use `attributes_layout` to place it elsewhere. |
+| `show_zero_degree_level` | bool | `false` | Snow line row: the estimated snow line now (opt-in, requires `sensors.zero_degree_level`). Renders in the climate column after precipitation; use `attributes_layout` to place it elsewhere. Formatted through HA's entity formatter (display precision, number locale) when available. *(since v2.5)* |
+| `show_zero_degree_level_48h` | bool | `false` | Snow line, what comes next (opt-in, requires `sensors.zero_degree_level_48h`). Renders in the climate column after the snow-line row; reads the hourly forecast of `weather_entity` (see [Zero-degree rows](#zero-degree-rows)); use `attributes_layout` to place it elsewhere. |
 | `show_next_rain` | bool | `false` | Next rain (opt-in, requires `sensors.next_rain`). Renders in the climate column after precipitation; the tooltip names whether the radar or the hourly forecast answered. |
 | `show_dew_point_humidity` | bool | `false` | Force the combined dew point + humidity line. Without it the two share a line whenever both `show_dew_point` and `show_humidity` are on. *(since v2.5)* |
 | `show_uv_illuminance` | bool | `false` | Force the combined UV + illuminance line. Without it the two share a line whenever both `show_uv_index` and `show_illuminance` are on. *(since v2.5)* |
@@ -276,8 +276,8 @@ Rules:
 | `dew_point` | Dew point + comfort icon | `sensors.dew_point` or weather entity |
 | `humidity` | Humidity | `sensors.humidity` or weather entity |
 | `precipitation` | Live precipitation rate | `sensors.precipitation` / `sensors.precipitation_rate` |
-| `zero_degree_level` | Zero-degree level; the icon shows where the estimated snow line lies relative to your site (see [Zero-degree rows](#zero-degree-rows)) | `sensors.zero_degree_level` |
-| `zero_degree_level_48h` | Zero-degree trend: the next lowest or highest level with weekday/time and a direction arrow | `sensors.zero_degree_level_48h` |
+| `zero_degree_level` | Snow line now (zero-degree level − 300 m); the icon shows where it lies relative to your site (see [Zero-degree rows](#zero-degree-rows)) | `sensors.zero_degree_level` |
+| `zero_degree_level_48h` | Snow line, what comes next: snow down to your site, the snow line rising above it, or the 48 h trend as snow line, with weekday/time | `sensors.zero_degree_level_48h` |
 | `next_rain` | Next rain (countdown / clock time / dry-until) | `sensors.next_rain` |
 | `uv_illuminance` | UV index and illuminance on one sun-strength line | both of the next two |
 | `uv_index` | UV index with sun-strength icon | `sensors.uv_index` or weather entity |
@@ -325,15 +325,16 @@ before.
 
 ### Zero-degree rows
 
-The two zero-degree rows each answer one question with one icon. Both
+The two zero-degree rows show the **snow line**: where it is now and
+what it does next. The snow line is estimated as the zero-degree level
+minus 300 m (MeteoSwiss' rule of thumb for precipitation, an estimate
+only). Both rows show it in the sensor's own unit, rounded to 10 of that
+unit; the zero-degree level itself is in the tooltip and the popup. Both
 sensors are disabled by default in the MeteoSwiss integration; enable
 them in its entity settings.
 
-**Current row** (`zero_degree_level`): the value is the zero-degree
-level now. The icon tells where the estimated snow line lies relative to
-your site's elevation. The snow line is estimated as the zero-degree
-level minus 300 m — MeteoSwiss' rule of thumb for precipitation, an
-estimate only.
+**Snow line now** (`zero_degree_level`): the value is the snow line
+now. The icon tells where it lies relative to your site's elevation.
 
 | Icon | Snow line |
 | --- | --- |
@@ -341,22 +342,38 @@ estimate only.
 | `mdi:snowflake-alert` | up to 300 m above your site |
 | `mdi:snowflake` | at your site or below |
 
-With a known elevation the tooltip reads e.g. "Snow line about 2,206 m
-(estimated), Köniz 581 m · far above you" (the place name is the card's
-`title`).
+The tooltip reads e.g. "Snow line about 970 m (estimated) · Zero-degree
+level 1,265 m · Köniz 581 m · far above you" (the place name is the
+card's `title`; place and state only with a known elevation).
 
-**Trend row** (`zero_degree_level_48h`, needs the sensor's `forecast`
-attribute): the value is the target of the next movement within 48 h —
-the lowest or highest level with its weekday and time, e.g. "1,586 m
-Thu 05:00" after the trend icon. The card looks at the lowest and the highest point of the
+**Snow line, what comes next** (`zero_degree_level_48h`, needs the
+sensor's `forecast` attribute). In this order, with your site at 581 m:
+
+1. The snow line is above your site now: the first hour in which it is
+   at or below your site **and** precipitation is expected shows as
+   "❄ < 580 m Sat 12:00" in the chart's precipitation colour
+   (`forecast.precipitation_color`); the snowflake replaces the arrow.
+   Precipitation is expected when the hourly forecast of
+   `weather_entity` gives at least 0.1 mm at a chance of at least 50 %
+   (the amount alone when it has no chance); an hour the forecast does
+   not cover counts as dry. Without an hourly forecast the snow line
+   alone decides.
+2. The snow line is at or below your site now: the first hour from which
+   it stays above your site for 3 hours in a row (or to the end of the
+   data) shows as "> 580 m Sun 14:00" with the rising arrow.
+3. Otherwise the 48 h trend: the target of the next movement as snow
+   line, with weekday and time after the trend icon, e.g. "580 m Fri
+   06:00".
+
+Steps 1 and 2 look at the whole curve the sensor delivers, step 3 at the
+next 48 h, and both need a known site elevation (without one only step 3
+runs). `<` and `>` refer to your site's elevation.
+
+For the trend the card looks at the lowest and the highest point of the
 next 48 h; the one that comes first is the target if it differs from
 now by at least 200 m, otherwise the later one if that does. If neither
 moves 200 m the level counts as stable and the row shows the 48 h
-minimum. A movement of 40 m/h or more on average is "fast". The tooltip
-names the movement, the current level and, when the level turns again
-by 200 m or more afterwards, the next extreme ("Falls fast to 1,586 m
-Thu 05:00 · now 2,506 m · then up to 2,556 m Fri 06:00"); a stable level
-reads "Stays between 2,450 and 2,600 m".
+minimum. A movement of 40 m/h or more on average is "fast".
 
 | Icon | Trend |
 | --- | --- |
@@ -366,16 +383,23 @@ reads "Stays between 2,450 and 2,600 m".
 | `mdi:arrow-bottom-right` | falls |
 | `mdi:arrow-down` | falls fast |
 
-When the target's estimated snow line reaches your site, the value takes
-the chart's precipitation colour (`forecast.precipitation_color`), a
-small "❄" is put in front of it and the tooltip adds "Snow down to … from …". On a
-narrow card the weekday is dropped and the time kept.
+The tooltip first says what the row shows ("Snow down to Köniz 581 m from
+Sat 12:00", "Snow line above Köniz 581 m from Sun 14:00" or "Snow line
+about 580 m (estimated)"), then the trend in zero-degree levels: the
+movement, the current level and, when the level turns again by 200 m or
+more afterwards, the next extreme ("Falls to 876 m Fri 06:00 · now
+1,265 m · then up to …"); a stable level reads "Stays between 2,450 and
+2,600 m". On a narrow card the weekday is dropped and the time kept.
+
+Without the `forecast` attribute the row shows the sensor's value as
+snow line, marked "48 h", with an arrow from its `change` attribute.
+A sensor in an unknown unit shows its value as reported.
 
 **Site elevation** comes from, in this order: `location.elevation`,
 the legacy top-level `elevation` option, an `elevation` attribute on the 48 h sensor, then on the
 current-level sensor, then Home Assistant's configured elevation
-(Settings → System → General). Without any, the current row keeps its
-plain icon and the trend row is never coloured.
+(Settings → System → General). Without any, the snow-line-now row keeps its
+plain icon and the next row shows only the 48 h trend.
 
 ## Chart appearance
 

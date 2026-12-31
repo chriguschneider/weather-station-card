@@ -275,7 +275,9 @@ src/
 │
 ├── zero-degree-trend.ts       (#333)  Zero-degree rows: 48 h trend of
 │                              the 0 °C isotherm and the snow line
-│                              relative to the location. Pure, metres.
+│                              relative to the location, and the hour it
+│                              reaches or leaves the site (#605). Pure,
+│                              metres.
 │
 ├── live-source.ts             (ADR-0031)  Provenance of each live
 │                              value (station / stale / weather) and the

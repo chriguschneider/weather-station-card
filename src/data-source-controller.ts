@@ -215,22 +215,22 @@ export class DataSourceController implements ReactiveController {
   }
 
   // The weather entity the second subscription follows, or null: only
-  // for a shown next-rain row or the daily view's forecast columns (their
-  // rain / sleet / snow shares, #604), when the chart holds no hours and
-  // the entity offers an hourly forecast.
+  // for a shown next-rain or snow-line-next row (#605) or the daily
+  // view's forecast columns (their rain / sleet / snow shares, #604),
+  // when the chart holds no hours and the entity offers an hourly forecast.
   private _wantedHourlyEntity(hass: HassLike | null): string | null {
     const cfg = this.config;
     const entity = cfg.weather_entity;
     if (!entity || this._chartIsHourly()) return null;
-    const nextRainShown = cfg.show_attributes !== false
-      && resolveAttributesLayout(cfg).some((col) => col.includes('next_rain'));
-    if (!nextRainShown && !this.wanted().forecast) return null;
+    const rowShown = cfg.show_attributes !== false
+      && resolveAttributesLayout(cfg).some((col) => col.includes('next_rain') || col.includes('zero_degree_level_48h'));
+    if (!rowShown && !this.wanted().forecast) return null;
     const supported = hass?.states?.[entity]?.attributes?.supported_features;
     if (typeof supported !== 'number' || (supported & WeatherEntityFeature.FORECAST_HOURLY) === 0) return null;
     return entity;
   }
 
-  /** Open, keep or close the next-rain row's hourly subscription. Runs
+  /** Open, keep or close the second, hourly subscription. Runs
    *  after the chart's sources, so it never delays their first request. */
   syncHourly(hass: HassLike | null): void {
     const want = this._wantedHourlyEntity(hass);

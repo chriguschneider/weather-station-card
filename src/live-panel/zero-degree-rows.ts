@@ -1,11 +1,12 @@
-// Zero-degree rows: the current level of the 0 °C isotherm (the snow
-// line) and its 48 h trend (#330, #333). Sensor-only. The texts stay in
-// the sensor's own unit (length has no display unit); the classification
-// runs on metres (ADR-0035).
+// Snow-line rows (#330, #333, #605): the estimated snow line now (the
+// zero-degree level minus 300 m) and what it does next. Sensor-only. The
+// texts stay in the sensor's own unit (length has no display unit); the
+// classification runs on metres (ADR-0035).
 
 import { html, nothing } from 'lit';
 import { getDateTimeFormat } from '../utils/intl-cache.js';
-import { deltaToCanonical, toCanonical } from '../utils/units.js';
+import { deltaToCanonical, fromCanonical, toCanonical } from '../utils/units.js';
+import { expectsPrecip, hourContaining, type HourlyEntryLike } from '../precip-kind.js';
 import {
   classifySiteState,
   classifyZeroDegreeTrend,
@@ -13,6 +14,8 @@ import {
   resolveElevation,
   siteStateIcon,
   snowLine,
+  snowLineRisesAboveSiteAt,
+  snowReachesSiteAt,
   zeroDegreeTrendIcon,
   type ZeroDegreePoint,
   type ZeroDegreeTrend,
@@ -67,21 +70,40 @@ export function zeroDegreeWhen(ctx: LivePanelCtx, t: number): { day: string; tim
   };
 }
 
-// The icon tells where the estimated snow line lies relative to the site
-// (#333); without a known elevation it stays the plain snowflake.
+/** Metres in the sensor's unit, rounded to 10 of that unit (#605). The
+ *  rows only call it for a unit the curve or reading already converted. */
+function roundedInUnit(metres: number, unit: string | undefined): number {
+  const v = fromCanonical('length', metres, unit) ?? metres;
+  // `|| 0` turns a rounded -0 into 0, so the row never prints "-0 m".
+  return Math.round(v / 10) * 10 || 0;
+}
+
+// Snow-line row (`sensors.zero_degree_level`, #333, #605): the estimated
+// snow line in the sensor's unit. The icon tells where it lies relative
+// to the site; without a known elevation it stays the plain snowflake.
+// An unknown unit keeps the zero-degree level as the sensor reports it.
 export function climateRowZeroDegree(ctx: LivePanelCtx, show: boolean, value: unknown, unit: string | undefined) {
   if (!show || !isPresent(value)) return null;
   const eid = attrEntity(ctx.config, CURRENT, false);
-  const text = formatEntityNumber(ctx, eid, value, { unit });
+  const levelText = formatEntityNumber(ctx, eid, value, { unit });
   const metres = ctx.readings.zero_degree_level?.canonical ?? null;
+  if (metres === null) {
+    return html`${ctx.zeroDegreeLink(eid,
+      html`<ha-icon icon="${siteStateIcon('unknown')}"></ha-icon> ${levelText}`)}`;
+  }
+  const lineText = formatEntityNumber(ctx, eid, roundedInUnit(snowLine(metres), unit), { unit });
   const elevation = zeroDegreeElevation(ctx);
-  const state = metres === null ? 'unknown' : classifySiteState(metres, elevation);
+  const state = classifySiteState(metres, elevation);
+  const parts = [
+    ctx.str('zero_degree_snow_line').replace('{level}', lineText),
+    `${ctx.str('zero_degree_popup_title')} ${levelText}`,
+  ];
+  if (state !== 'unknown' && elevation !== undefined) {
+    parts.push(zeroDegreePlace(ctx, elevation), ctx.str(`zero_degree_site_${state}`));
+  }
+  const title = parts.join(' · ');
   const row = html`${ctx.zeroDegreeLink(eid,
-    html`<ha-icon icon="${siteStateIcon(state)}"></ha-icon> ${text}`)}`;
-  if (state === 'unknown' || metres === null || elevation === undefined) return row;
-  const line = formatMetres(ctx, Math.round(snowLine(metres)));
-  const title = `${ctx.str('zero_degree_snow_line').replace('{level}', line)}, `
-    + `${zeroDegreePlace(ctx, elevation)} · ${ctx.str(`zero_degree_site_${state}`)}`;
+    html`<ha-icon icon="${siteStateIcon(state)}"></ha-icon> ${lineText}`)}`;
   return html`<span title=${title} aria-label=${title}>${row}</span>`;
 }
 
@@ -106,9 +128,13 @@ interface ClassifiedCurve {
   view: ZeroDegreeTrend;
   /** The current level as the sensor reported it. */
   nowLevel: number | undefined;
+  /** The whole curve, the current level and now, in metres / epoch ms. */
+  metres: ZeroDegreePoint[];
+  nowMetres: number;
+  now: number;
 }
 
-// The 48 h curve classified in metres; null without a curve, with an
+// The curve classified in metres (48 h window); null without a curve, with an
 // unknown unit or without a current level. Now: the current sensor in
 // metres, else the first curve point ahead.
 function classifyCurve(ctx: LivePanelCtx, unit: string | undefined, nowValue: unknown): ClassifiedCurve | null {
@@ -133,7 +159,9 @@ function classifyCurve(ctx: LivePanelCtx, unit: string | undefined, nowValue: un
   }
   const metresView = classifyZeroDegreeTrend(metres, nowMetres, now);
   if (!metresView) return null;
-  return { metresView, view: inSensorUnit(metresView, new Map(curve.map((p) => [p.t, p]))), nowLevel };
+  return {
+    metresView, view: inSensorUnit(metresView, new Map(curve.map((p) => [p.t, p]))), nowLevel, metres, nowMetres, now,
+  };
 }
 
 function trendTitle(ctx: LivePanelCtx, view: ZeroDegreeTrend, nowLevel: number | undefined, whenText: string): string {
@@ -159,10 +187,43 @@ function trendTitle(ctx: LivePanelCtx, view: ZeroDegreeTrend, nowLevel: number |
   return title;
 }
 
-// Trend row (`sensors.zero_degree_level_48h`, #333): with the sensor's
-// `forecast` curve the value is the target of the next movement and the
-// icon its direction and pace; a target reaching the site gets the
-// precipitation colour and a snowflake. Without a curve: the fallback.
+// Precipitation expected in the forecast hour holding `t`. Without an
+// hourly forecast the snow line alone decides; an hour the forecast does
+// not cover counts as dry.
+function wetAt(hours: ReadonlyArray<HourlyEntryLike> | undefined): (t: number) => boolean {
+  if (!hours?.length) return () => true;
+  return (t) => {
+    const h = hourContaining(hours, t);
+    return h !== undefined && expectsPrecip(h);
+  };
+}
+
+interface SiteEvent {
+  /** Snow comes down to the site, or the snow line rises above it. */
+  kind: 'down' | 'up';
+  t: number;
+}
+
+// Steps 1 and 2 of the next-row rule (#605) over the whole curve; null
+// sends the row to step 3, the 48 h classification.
+function siteEvent(ctx: LivePanelCtx, c: ClassifiedCurve, elevation: number): SiteEvent | null {
+  if (!reachesSite(c.nowMetres, elevation)) {
+    const p = snowReachesSiteAt(c.metres, c.now, elevation, wetAt(ctx.values.zero_degree_hours));
+    return p && { kind: 'down', t: p.t };
+  }
+  const p = snowLineRisesAboveSiteAt(c.metres, c.now, elevation);
+  return p && { kind: 'up', t: p.t };
+}
+
+// The chart bars' colour, a CSS colour or var(...) from the card config.
+const precipColour = (ctx: LivePanelCtx): string =>
+  `color: ${ctx.config.forecast?.precipitation_color || 'rgba(132, 209, 253, 1.0)'}`;
+
+// Next row (`sensors.zero_degree_level_48h`, #333, #605), with the
+// sensor's `forecast` curve and in this order: snow coming down to the
+// site in an hour with precipitation (❄ < site), the snow line rising
+// above the site for good (> site), else the 48 h trend with the target
+// as snow line. Without a curve: the fallback.
 export function climateRowZeroDegree48h(
   ctx: LivePanelCtx,
   value: unknown,
@@ -177,31 +238,64 @@ export function climateRowZeroDegree48h(
   const { view, metresView, nowLevel } = classified;
 
   const eid = attrEntity(ctx.config, TREND, false);
-  const { target } = view;
-  const when = zeroDegreeWhen(ctx, target.t);
-  const whenText = `${when.day} ${when.time}`;
+  const fmt = (metres: number) => zeroDegreeFormat(ctx, roundedInUnit(metres, unit));
+  const targetWhen = zeroDegreeWhen(ctx, view.target.t);
+  const trend = trendTitle(ctx, view, nowLevel, `${targetWhen.day} ${targetWhen.time}`);
   const elevation = zeroDegreeElevation(ctx);
-  const reaches = reachesSite(metresView.target.level, elevation);
+  const event = elevation === undefined ? null : siteEvent(ctx, classified, elevation);
 
-  let title = trendTitle(ctx, view, nowLevel, whenText);
-  if (reaches && elevation !== undefined) {
-    title += ` · ${ctx.str('zero_degree_snow_to_site')
+  let icon: string | null = zeroDegreeTrendIcon(view.trend);
+  let lead = '';
+  let style: string | typeof nothing = nothing;
+  let level = fmt(snowLine(metresView.target.level));
+  let when = targetWhen;
+  let sentence = ctx.str('zero_degree_snow_line').replace('{level}', level);
+  if (event && elevation !== undefined) {
+    when = zeroDegreeWhen(ctx, event.t);
+    level = fmt(elevation);
+    const key = event.kind === 'down' ? 'zero_degree_snow_to_site' : 'zero_degree_snow_line_above_site';
+    sentence = ctx.str(key)
       .replace('{place}', zeroDegreePlace(ctx, elevation))
-      .replace('{time}', whenText)}`;
+      .replace('{time}', `${when.day} ${when.time}`);
+    if (event.kind === 'down') {
+      // The snowflake takes the arrow's place.
+      icon = null;
+      lead = '❄ < ';
+      style = precipColour(ctx);
+    } else {
+      icon = zeroDegreeTrendIcon('rising');
+      lead = '> ';
+    }
   }
-  // The chart bars' colour, a CSS colour or var(...) from the card config.
-  const reachStyle = reaches
-    ? `color: ${ctx.config.forecast?.precipitation_color || 'rgba(132, 209, 253, 1.0)'}`
-    : nothing;
+  const title = `${sentence} · ${trend}`;
+  const iconTpl = icon ? html`<ha-icon icon="${icon}"></ha-icon> ` : '';
   const row = html`${ctx.zeroDegreeLink(eid,
-    html`<ha-icon icon="${zeroDegreeTrendIcon(view.trend)}"></ha-icon> <span class="wsc-zd-target" style=${reachStyle}>${reaches ? '❄ ' : ''}${zeroDegreeFormat(ctx, target.level)} <span class="wsc-zd-day">${when.day}</span> ${when.time}</span>`)}`;
+    html`${iconTpl}<span class="wsc-zd-target" style=${style}>${lead}${level} <span class="wsc-zd-day">${when.day}</span> ${when.time}</span>`)}`;
   return html`<span title=${title} aria-label=${title}>${row}</span>`;
 }
 
-// Trend row without a usable curve: value + arrow from the `change`
-// attribute (within ±100 m counts as steady, #333; no arrow for an
-// unknown unit). An `at` attribute (ISO
-// datetime of the minimum) adds the lowest-value tooltip.
+// The `at` tooltip of the fallback row: the lowest zero-degree level
+// with weekday / time, and the current level. Empty without a valid `at`.
+function lowestParts(ctx: LivePanelCtx, text: string, unit: string | undefined, at?: string, nowValue?: unknown): string[] {
+  const atDate = at ? new Date(at) : null;
+  if (!atDate || Number.isNaN(atDate.getTime())) return [];
+  const when = getDateTimeFormat(ctx.language, {
+    weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: ctx.config.use_12hour_format,
+    timeZone: ctx.calendar.timeZone,
+  }).format(atDate);
+  const parts = [`${ctx.str('zero_degree_lowest')} ${text} ${when}`];
+  if (isPresent(nowValue)) {
+    const nowText = formatEntityNumber(ctx, attrEntity(ctx.config, CURRENT, false), nowValue, { unit });
+    parts.push(`${ctx.str('next_rain_now').toLowerCase()} ${nowText}`);
+  }
+  return parts;
+}
+
+// Next row without a usable curve: the value as snow line + arrow from
+// the `change` attribute (within ±100 m counts as steady, #333). An
+// unknown unit shows the value as reported, without an arrow. An `at`
+// attribute (ISO datetime of the minimum) adds the lowest-value tooltip
+// with the zero-degree levels.
 export function zeroDegree48hFallback(
   ctx: LivePanelCtx,
   value: unknown,
@@ -212,26 +306,19 @@ export function zeroDegree48hFallback(
 ) {
   const eid = attrEntity(ctx.config, TREND, false);
   const text = formatEntityNumber(ctx, eid, value, { unit });
+  const metres = toCanonical('length', parseFloat(String(value)), unit);
+  const shown = metres === null ? text : formatEntityNumber(ctx, eid, roundedInUnit(snowLine(metres), unit), { unit });
   let trendIcon = '';
   const changeMetres = deltaToCanonical('length', change, unit);
   if (changeMetres !== null) {
     if (Math.abs(changeMetres) < STEADY_BAND_M) trendIcon = 'mdi:trending-neutral';
     else trendIcon = changeMetres > 0 ? 'mdi:trending-up' : 'mdi:trending-down';
   }
-  const atDate = at ? new Date(at) : null;
-  let title = '';
-  if (atDate && !Number.isNaN(atDate.getTime())) {
-    const when = getDateTimeFormat(ctx.language, {
-      weekday: 'short', hour: 'numeric', minute: 'numeric', hour12: ctx.config.use_12hour_format,
-      timeZone: ctx.calendar.timeZone,
-    }).format(atDate);
-    title = `${ctx.str('zero_degree_lowest')} ${text} ${when}`;
-    if (isPresent(nowValue)) {
-      const nowText = formatEntityNumber(ctx, attrEntity(ctx.config, CURRENT, false), nowValue, { unit });
-      title += ` · ${ctx.str('next_rain_now').toLowerCase()} ${nowText}`;
-    }
-  }
+  const parts: string[] = [];
+  if (metres !== null) parts.push(ctx.str('zero_degree_snow_line').replace('{level}', shown));
+  parts.push(...lowestParts(ctx, text, unit, at, nowValue));
+  const title = parts.join(' · ');
   const row = html`${ctx.zeroDegreeLink(eid,
-    html`<ha-icon icon="mdi:snowflake-thermometer"></ha-icon> <small>48 h</small> ${text}${trendIcon ? html` <ha-icon icon="${trendIcon}"></ha-icon>` : ''}`)}`;
+    html`<ha-icon icon="mdi:snowflake-thermometer"></ha-icon> <small>48 h</small> ${shown}${trendIcon ? html` <ha-icon icon="${trendIcon}"></ha-icon>` : ''}`)}`;
   return title ? html`<span title=${title} aria-label=${title}>${row}</span>` : row;
 }

@@ -527,6 +527,23 @@ describe('DataSourceController — hourly forecast for the next-rain row', () =>
     expect(hourly.unsubscribed).toBe(true);
   });
 
+  it('opens for the snow-line-next row without a forecast chart (#605)', () => {
+    const SNOW = {
+      show_attributes: true, show_forecast: false, show_zero_degree_level_48h: true,
+      sensors: { temperature: 'sensor.t', pressure: 'sensor.p', zero_degree_level_48h: 'sensor.z48' },
+      forecast: { type: 'daily' },
+    };
+    const { host, ctrl } = makeHost(SNOW);
+    ctrl.sync(HASS_WX);
+    const [hourly] = hourlySubs();
+    expect(hourly.config).toEqual({ weather_entity: 'weather.home', forecast: { type: 'hourly' } });
+    const old = host.config;
+    host.config = { ...host.config, show_zero_degree_level_48h: false };
+    host._hass = HASS_WX;
+    ctrl.invalidate(old);
+    expect(hourly.unsubscribed).toBe(true);
+  });
+
   it('opens for the daily forecast columns without the next-rain row (#604)', () => {
     const { host, ctrl } = makeHost({ forecast: { type: 'daily' } });
     ctrl.sync(HASS_WX);

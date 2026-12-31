@@ -174,8 +174,9 @@ describe('attributes_layout round-trip', () => {
     });
 
     it('is hidden by default and shown via show_zero_degree_level_48h', () => {
-      expect(withSensor('sensor.zero48')).not.toContain('1,800 m');
-      expect(withSensor('sensor.zero48', { show_zero_degree_level_48h: true })).toContain('1,800 m');
+      // The row shows the snow line: 1,800 m − 300 m (#605).
+      expect(withSensor('sensor.zero48')).not.toContain('1,500 m');
+      expect(withSensor('sensor.zero48', { show_zero_degree_level_48h: true })).toContain('1,500 m');
     });
 
     it('is hidden without the sensor', () => {
@@ -187,8 +188,8 @@ describe('attributes_layout round-trip', () => {
       const markup = withSensor('sensor.zero48_plain', {
         attributes_layout: [['zero_degree_level', 'zero_degree_level_48h']],
       });
-      expect(markup).toContain('2,450 m');
-      expect(markup).toContain('2,000 m');
+      expect(markup).toContain('2,150 m');
+      expect(markup).toContain('1,700 m');
       expect(markup).toContain('48 h');
     });
 
@@ -211,16 +212,16 @@ describe('attributes_layout round-trip', () => {
       const layout = { attributes_layout: [['zero_degree_level_48h']] };
       const markup = withSensor('sensor.zero48_at', layout);
       // The template stringifier drops the attribute quotes.
-      const re = 'Lowest 1,585 m \\S+ \\S+ · now 2,450 m';
+      const re = 'Snow line about 1,290 m \\(estimated\\) · Lowest 1,585 m \\S+ \\S+ · now 2,450 m';
       expect(markup).toMatch(new RegExp(`title=${re} `));
       expect(markup).toMatch(new RegExp(`aria-label=${re}>`));
       expect(markup).toContain('mdi:trending-down');
     });
 
-    it('has no tooltip without the at attribute', () => {
+    it('has only the snow-line tooltip without the at attribute', () => {
       const markup = withSensor('sensor.zero48', { attributes_layout: [['zero_degree_level_48h']] });
-      expect(markup).not.toContain('title=');
-      expect(markup).not.toContain('aria-label=');
+      expect(markup).toContain('title=Snow line about 1,500 m (estimated) aria-label=');
+      expect(markup).not.toContain('Lowest');
     });
   });
 

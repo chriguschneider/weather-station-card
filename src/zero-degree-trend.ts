@@ -187,6 +187,38 @@ export function reachesSite(targetLevel: number, elevation: number | undefined):
   return snowLine(targetLevel) <= elevation;
 }
 
+// Hours in a row the snow line has to stay above the site before the
+// row calls it a rise; a single warm hour is not one (#605).
+const RISE_HOURS = 3;
+
+/** First curve point from `nowTime` on whose snow line is at or below
+ *  the site and at which `wet(t)` says precipitation is expected (#605).
+ *  Scans the whole curve. */
+export function snowReachesSiteAt(
+  curve: readonly ZeroDegreePoint[],
+  nowTime: number,
+  elevation: number,
+  wet: (t: number) => boolean,
+): ZeroDegreePoint | null {
+  return curve.find((p) => p.t >= nowTime && reachesSite(p.level, elevation) && wet(p.t)) ?? null;
+}
+
+/** First curve point after `nowTime` from which the snow line stays
+ *  above the site for three points in a row, or to the end of the curve
+ *  when fewer are left (#605). Scans the whole curve. */
+export function snowLineRisesAboveSiteAt(
+  curve: readonly ZeroDegreePoint[],
+  nowTime: number,
+  elevation: number,
+): ZeroDegreePoint | null {
+  for (let i = 0; i < curve.length; i++) {
+    if (curve[i].t <= nowTime) continue;
+    const run = curve.slice(i, i + RISE_HOURS);
+    if (run.every((p) => !reachesSite(p.level, elevation))) return curve[i];
+  }
+  return null;
+}
+
 function toMetres(value: unknown): number | undefined {
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
   if (typeof value === 'string' && value.trim() !== '') {
