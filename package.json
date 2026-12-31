@@ -75,5 +75,10 @@
     "perf:diagnose": "cross-env PERF_DIAGNOSE=1 playwright test tests-e2e/perf-diagnose.spec.ts",
     "test:e2e": "playwright test",
     "test:e2e:update": "playwright test --update-snapshots"
+  },
+  "overrides": {
+    "rollup-plugin-visualizer": {
+      "rollup": "$rollup"
+    }
   }
 }
