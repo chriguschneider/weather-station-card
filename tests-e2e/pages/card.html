@@ -165,7 +165,10 @@
           // Sinusoidal day-length × cloud-cover proxy. Range
           // 0..50000 s ≈ 0..14 h. Round to the nearest minute so the
           // "Xh" labels render as clean 6h / 9h / 13h tokens.
-          const hours = Math.max(0, Math.round((6 + 4 * Math.sin(i * 0.7)) * 10) / 10);
+          // Phase counted from the anchor day, so a day keeps its value
+          // whatever `past_days` the card asks for.
+          const phase = i - pastDays + 8;
+          const hours = Math.max(0, Math.round((6 + 4 * Math.sin(phase * 0.7)) * 10) / 10);
           dailySunshine.push(Math.round(hours * 3600));
         }
         const out = {

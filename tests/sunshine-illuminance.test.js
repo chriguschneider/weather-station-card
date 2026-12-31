@@ -82,6 +82,9 @@ describe('daily station sunshine from illuminance (ADR-0036)', () => {
     expect(byDay['2026-12-08'].sunshine).toBe(0);
     expect(ds.illuminanceSunshine).toMatchObject({ method: 'beam', usable: true });
     expect(ds.illuminanceSunshine.points).toHaveLength(6);
+    // The cross-check reads the completed days (ADR-0036, step 6).
+    expect(Math.abs(ds.illuminanceDays['2026-12-12'] - 6.47)).toBeLessThanOrEqual(0.25);
+    expect(ds.illuminanceDays['2026-12-08']).toBe(0);
 
     const calls = hass.callWS.mock.calls.map(([m]) => m).filter(isCalibration);
     expect(calls).toHaveLength(1);
@@ -107,6 +110,7 @@ describe('daily station sunshine from illuminance (ADR-0036)', () => {
     expect(byDay['2026-12-12'].sunshine).toBeNull();
     expect(entries.every((e) => e.sunshine === null)).toBe(true);
     expect(ds.illuminanceSunshine).toEqual({ method: 'beam', usable: false, reason: 'not-enough-data' });
+    expect(ds.illuminanceDays).toBeNull();
     expect(hass.callWS.mock.calls.map(([m]) => m).filter(isHistory)).toHaveLength(0);
 
     const config = normalizeConfig({ sensors, forecast: { show_sunshine: true } });

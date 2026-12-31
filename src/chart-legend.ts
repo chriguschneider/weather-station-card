@@ -14,6 +14,22 @@ export interface LegendItem {
   colors: string[];
   text: string;
   title?: string;
+  // Drawn like the popup's problem lines (fallback, failed cross-check).
+  problem?: boolean;
+}
+
+// The station part of the sunshine bar, worded by the caller (ADR-0036):
+// the sensor, the illuminance estimate, or the reason it fell back.
+export interface SunshineSourceInfo {
+  // "Station · estimated from illuminance · Garden".
+  text: string;
+  // The sensor, for the tooltip.
+  entityId?: string;
+  // The illuminance sensor cannot be used: Open-Meteo fills the columns.
+  fallback?: boolean;
+  // Cross-check notice: "last 14 days: 2 h estimated, 30 h Open-Meteo".
+  note?: string;
+  problem?: boolean;
 }
 
 export interface SunshineParts {
@@ -33,6 +49,7 @@ export interface ChartLegendInput {
   // Where each part of the sunshine bar comes from, decided like the
   // card fills the bars (ADR-0028); null = that part is not drawn.
   sunshineParts: SunshineParts;
+  sunshineSource?: SunshineSourceInfo | null;
   showTempLow: boolean;
   colors: { high: string; low: string; precip: string; sunshine: string };
   text: {
@@ -94,17 +111,25 @@ function sunshineDetail(measuredSrc: string | null, forecastSrc: string | null, 
 function sunshineEntry(input: ChartLegendInput): LegendItem {
   const { colors, text } = input;
   const { station, forecast } = input.sunshineParts;
-  const detail = sunshineDetail(
-    station ? measuredSunshineSource(station, text) : null,
+  const source = input.sunshineSource;
+  let measured: string | null = null;
+  if (station) measured = source ? source.text : measuredSunshineSource(station, text);
+  let detail = sunshineDetail(
+    measured,
     forecast ? forecastSunshineSource(forecast, text) : null,
     text,
   );
-  const usesOpenMeteo = station === 'openmeteo' || forecast === 'openmeteo' || forecast === 'mixed';
+  if (source?.note) detail = `${detail} · ${source.note}`;
+  const usesOpenMeteo = station === 'openmeteo' || forecast === 'openmeteo' || forecast === 'mixed'
+    || (station !== null && source?.fallback === true);
+  const title = [source?.entityId, usesOpenMeteo ? text.sunshineTitleOpenMeteo : null]
+    .filter(Boolean).join('\n');
   return {
     swatch: 'bar',
     colors: [colors.sunshine],
     text: detail ? `${text.sunshine}: ${detail}` : text.sunshine,
-    ...(usesOpenMeteo ? { title: text.sunshineTitleOpenMeteo } : {}),
+    ...(title ? { title } : {}),
+    ...(source?.problem ? { problem: true } : {}),
   };
 }
 

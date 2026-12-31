@@ -322,13 +322,28 @@ export function openMeteoStationWindow(
   return trimToWholeDayStart(past.slice(-cfg.days * 24), calendar);
 }
 
+const CROSS_CHECK_DAYS = 14;
+
+// The calibrated estimate runs (not the legacy fixed ratio, not
+// switched off) and has no sunshine sensor above it.
+function crossChecksEstimate(cfg: CardConfig): boolean {
+  return typeOf(cfg) === 'daily'
+    && cfg.show_station !== false
+    && !!cfg.sensors?.illuminance
+    && !cfg.sensors?.sunshine_duration
+    && cfg.forecast?.sunshine_from_illuminance !== false
+    && cfg.condition_mapping?.sunshine_lux_ratio == null;
+}
+
 /** The Open-Meteo request window. Each value is baked into the URL. */
 export function openMeteoFetchWindow(cfg: CardConfig): { pastDays: number; forecastDays: number; includeHourly: boolean } {
   return {
     // +1 covers today's column when the station block ends at today's
     // local midnight. 92 / 16 are Open-Meteo's past_days / forecast_days
     // maxima (https://open-meteo.com/en/docs).
-    pastDays: Math.min(92, cfg.days + 1),
+    // The illuminance estimate is cross-checked against the last 14
+    // completed days (ADR-0036, step 6), whatever `days` shows.
+    pastDays: Math.min(92, Math.max(cfg.days + 1, crossChecksEstimate(cfg) ? CROSS_CHECK_DAYS : 0)),
     forecastDays: Math.min(16, cfg.forecast_days + 1),
     includeHourly: typeOf(cfg) !== 'daily',
   };
