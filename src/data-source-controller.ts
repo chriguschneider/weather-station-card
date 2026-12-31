@@ -253,13 +253,14 @@ export class DataSourceController implements ReactiveController {
     });
   }
 
+  // No host callback here: on disconnect it would refresh (and could
+  // restart the countdown tick of) a detached card; every other caller is
+  // followed by a hass pass that refreshes the row.
   private _teardownHourly(): void {
     if (this._hourlyUnsub) { this._hourlyUnsub(); this._hourlyUnsub = null; }
-    const had = this._hourlyData.length > 0;
     this._hourlySource = null;
     this._hourlyEntity = null;
     this._hourlyData = [];
-    if (had) this.host.onHourlyForecast?.();
   }
 
   private _createMeasured(hass: HassLike): void {

@@ -490,7 +490,8 @@ describe('DataSourceController — hourly forecast for the next-rain row', () =>
     ctrl.hostDisconnected();
     expect(hourly.unsubscribed).toBe(true);
     expect(ctrl.hourlyForecast).toEqual([]);
-    expect(notified).toBe(2);
+    // No callback into a card that is going away.
+    expect(notified).toBe(1);
   });
 
   it('closes and reopens on a changed weather_entity', () => {
