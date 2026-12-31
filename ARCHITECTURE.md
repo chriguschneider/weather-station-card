@@ -258,8 +258,20 @@ src/
 │                              against the classifier's snow thresholds,
 │                              then the hourly forecast. Pure. The daily
 │                              view gets its hours from a second, hourly
-│                              subscription in data-source-controller.ts
-│                              that never feeds the chart.
+│                              subscription in data-source-controller.ts,
+│                              opened for the next-rain row or the daily
+│                              forecast columns; it never feeds the chart
+│                              data or its caches.
+│
+├── precip-shares.ts           (#604)  Rain / sleet / snow shares per
+│                              precipitation column: forecast days from
+│                              the hourly forecast's symbols, past days
+│                              from the station's hourly temperature
+│                              (set by data-source.ts as `precip_shares`).
+│                              Pure. chart/plugins/precip-pattern.ts draws
+│                              them as stripes (sleet) and dots (snow)
+│                              over the bar, from the `afterBarsDraw`
+│                              hook (below the lines and labels).
 │
 ├── zero-degree-trend.ts       (#333)  Zero-degree rows: 48 h trend of
 │                              the 0 °C isotherm and the snow line
