@@ -30,6 +30,7 @@ import {
 import { illuminanceUnit, stationUnits, unitOf, weatherEntityUnits, type UnitSystemLike, type WeatherUnits } from './sensor-readings.js';
 import { depthUnitId } from './display-units.js';
 import { deltaToCanonical, toCanonical, type Quantity } from './utils/units.js';
+import { circularMean } from './utils/circular-mean.js';
 import { parseNumericSafe } from './utils/numeric.js';
 import { dedupeRequest } from './utils/shared-requests.js';
 import { safeLocalStorage } from './utils/safe-storage.js';
@@ -205,11 +206,16 @@ export interface DayStatBucket extends StatBucket {
  *  (`homeassistant/components/recorder/statistics.py`,
  *  `_reduce_statistics`): min of mins, max of maxes, sum of `change`,
  *  the last hour's `sum` (a running total, not a per-hour amount), and
- *  the arithmetic mean of the hour means — an approximation that
- *  weights every hour equally. A field no hour carried stays absent. */
+ *  the mean of the hour means, every hour equally weighted. That mean
+ *  is arithmetic, except `meanKind` `'circular'` for the wind-direction
+ *  sensor: the angle of the summed unit vectors
+ *  (`StatisticMeanType.CIRCULAR` in the same reduction). Directions
+ *  that cancel leave the mean absent. A field no hour carried stays
+ *  absent. */
 export function reduceHourlyToDays(
   series: ReadonlyArray<StatBucket> | null | undefined,
   calendar: Calendar,
+  meanKind: 'arithmetic' | 'circular' = 'arithmetic',
 ): DayStatBucket[] {
   const byDay = new Map<string, DayAcc>();
   for (const { b, t } of byStart(series)) {
@@ -217,12 +223,17 @@ export function reduceHourlyToDays(
     let acc = byDay.get(key);
     if (!acc) {
       acc = { day: { start: calendar.startOfDay(t).toISOString(), hours: 0 }, meanTotal: 0, meanCount: 0 };
+      if (meanKind === 'circular') acc.angles = [];
       byDay.set(key, acc);
     }
     addHour(acc, b);
   }
   return [...byDay.values()].map((acc) => {
-    if (acc.meanCount > 0) acc.day.mean = acc.meanTotal / acc.meanCount;
+    let mean: number | null = null;
+    if (acc.angles) mean = circularMean(acc.angles);
+    else if (acc.meanCount > 0) mean = acc.meanTotal / acc.meanCount;
+    // 0° is north, a real mean. Only a missing mean stays unset.
+    if (mean != null) acc.day.mean = mean;
     return acc.day;
   });
 }
@@ -231,6 +242,8 @@ interface DayAcc {
   day: DayStatBucket;
   meanTotal: number;
   meanCount: number;
+  /** Hour means kept for a circular reduction. Absent for the arithmetic one. */
+  angles?: number[];
 }
 
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -242,7 +255,11 @@ function addHour(acc: DayAcc, b: StatBucket): void {
   if (finite(b.max)) day.max = finite(day.max) ? Math.max(day.max, b.max) : b.max;
   if (finite(b.change)) day.change = (day.change ?? 0) + b.change;
   if (finite(b.sum)) day.sum = b.sum;
-  if (finite(b.mean)) { acc.meanTotal += b.mean; acc.meanCount += 1; }
+  if (finite(b.mean)) {
+    acc.meanTotal += b.mean;
+    acc.meanCount += 1;
+    acc.angles?.push(b.mean);
+  }
 }
 
 /** Buckets with a parseable start, oldest first. */
@@ -724,7 +741,9 @@ export class MeasuredDataSource {
 
     const daily: StatsResponse = {};
     for (const [eid, series] of Object.entries(stats || {})) {
-      daily[eid] = reduceHourlyToDays(series, this.calendar);
+      // Only the wind-direction sensor is an angle (HA StatisticMeanType.CIRCULAR).
+      const meanKind = eid === sensors.wind_direction ? 'circular' : 'arithmetic';
+      daily[eid] = reduceHourlyToDays(series, this.calendar, meanKind);
     }
 
     // Illuminance sensor without `sensors.sunshine_duration`: estimate the
