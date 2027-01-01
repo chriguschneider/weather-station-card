@@ -2,6 +2,7 @@
 // aggregation, day-pager geometry, forecast datetime normalisation
 // (ADR-0030). No Lit, uPlot or HA, so they run under plain node.
 
+import { circularMean } from './utils/circular-mean.js';
 import { pad2, type Calendar } from './utils/time-zone.js';
 import type { PrecipShares } from './precip-shares.js';
 
@@ -550,6 +551,12 @@ function meanOf<T>(slice: ReadonlyArray<T>, key: keyof ForecastEntry): number | 
   return mean === null ? null : Math.round(mean * 10) / 10;
 }
 
+function circularMeanOf<T>(slice: ReadonlyArray<T>, key: keyof ForecastEntry): number | null {
+  const mean = circularMean(collectNumeric(slice, key));
+  // 359.96° rounds to 360, the same direction as 0°.
+  return mean === null ? null : (Math.round(mean * 10) / 10) % 360;
+}
+
 function sumOf<T>(slice: ReadonlyArray<T>, key: keyof ForecastEntry): number | null {
   const values = collectNumeric(slice, key);
   if (!values.length) return null;
@@ -585,8 +592,9 @@ function modeOf<T>(slice: ReadonlyArray<T>, key: keyof ForecastEntry): string {
 /** One block from a slice of hourly entries: temperature = max and
  *  templow = min of the pooled real hourly values, precipitation and
  *  sunshine summed, probability maxed, wind and gust averaged
- *  unrounded, other numerics averaged (1 decimal), condition = most frequent. An empty slice gives an
- *  all-null block. */
+ *  unrounded, wind bearing the circular mean (1 decimal), other
+ *  numerics averaged (1 decimal), condition = most frequent. An empty
+ *  slice gives an all-null block. */
 function aggregateBlock<T extends Partial<ForecastEntry>>(
   slice: ReadonlyArray<T>,
   datetime: string,
@@ -612,7 +620,7 @@ function aggregateBlock<T extends Partial<ForecastEntry>>(
     // wind row rounds the mean in the display unit instead.
     wind_speed: exactMeanOf(slice, 'wind_speed'),
     wind_gust_speed: exactMeanOf(slice, 'wind_gust_speed'),
-    wind_bearing: meanOf(slice, 'wind_bearing'),
+    wind_bearing: circularMeanOf(slice, 'wind_bearing'),
     pressure: meanOf(slice, 'pressure'),
     humidity: meanOf(slice, 'humidity'),
     uv_index: meanOf(slice, 'uv_index'),

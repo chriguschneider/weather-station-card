@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Wind around north keeps its direction in the today view's 3-hour blocks and on past days of the daily view.
+
 ## [3.2.0-beta.4] — 2026-12-31
 
 ![The card in the daily view: the snow-line row reads "< 580 m Fri 02:00" with a snowflake, the precipitation bars are plain for rain, striped for sleet and dotted for snow, with a legend below the card.](https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/3.2-beta4-rain-sleet-snow.png)

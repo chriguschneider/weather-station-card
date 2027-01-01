@@ -48,6 +48,7 @@ export default {
         'src/scroll-ux.ts',
         'src/action-handler.ts',
         'src/teardown-registry.ts',
+        'src/utils/circular-mean.ts',
         'src/utils/intl-cache.ts',
         'src/utils/resolve-css-var.ts',
         'src/utils/safe-query.ts',

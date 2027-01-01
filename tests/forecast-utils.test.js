@@ -9,6 +9,7 @@ import {
   stationFetchKey,
   forecastFetchKey,
   forecastsEqual,
+  aggregateThreeHourCalendar,
 } from '../src/forecast-utils.js';
 import { sunshineFromCloudCoverage } from '../src/sunshine-source.js';
 import { Calendar } from '../src/utils/time-zone.js';
@@ -515,5 +516,25 @@ describe('sunshineFromCloudCoverage (#6 Kasten F3 fallback)', () => {
 
   it('clamps negative cloud noise to 0 (sunny)', () => {
     expect(sunshineFromCloudCoverage(-5, 12)).toBeCloseTo(12, 5);
+  });
+});
+
+describe('aggregateThreeHourCalendar wind bearing (#617)', () => {
+  const utc = new Calendar('UTC');
+
+  function blockAtNoon(bearings) {
+    const out = aggregateThreeHourCalendar(bearings.map((wind_bearing, i) => ({
+      datetime: `2026-07-05T${12 + i}:00:00Z`,
+      wind_bearing,
+    })), utc);
+    return out.find((b) => b.datetime === '2026-07-05T12:00:00.000Z');
+  }
+
+  it('averages 350° and 10° to about 0°', () => {
+    expect(blockAtNoon([350, 10]).wind_bearing).toBeCloseTo(0, 5);
+  });
+
+  it('gives no bearing when 0° and 180° cancel', () => {
+    expect(blockAtNoon([0, 180]).wind_bearing).toBeNull();
   });
 });

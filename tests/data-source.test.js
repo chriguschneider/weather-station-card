@@ -4,6 +4,7 @@ import {
   MeasuredDataSource,
   ForecastDataSource,
   sunshineDailyTotals,
+  reduceHourlyToDays,
 } from '../src/data-source.js';
 import { WeatherEntityFeature } from '../src/const.js';
 import { clearDedupeCaches } from '../src/utils/shared-requests.js';
@@ -1702,5 +1703,63 @@ describe('MeasuredDataSource._fetchAggregates statistic_ids', () => {
     expect(ids).toContain('sensor.excl_rain_total');
     expect(ids).not.toContain('sensor.excl_rain_rate');
     expect(ids).not.toContain('sensor.excl_moon');
+  });
+});
+
+describe('reduceHourlyToDays wind direction (#617)', () => {
+  const utc = new Calendar('UTC');
+
+  // Two hours of one UTC day. 350 and 10 wrap around north: the
+  // arithmetic mean is 180, the circular mean is 0.
+  function hours(means) {
+    return means.map((mean, i) => ({
+      start: `2026-05-01T0${i}:00:00.000Z`,
+      mean,
+    }));
+  }
+
+  it('still averages other sensors arithmetically (temperature)', () => {
+    const [day] = reduceHourlyToDays(hours([350, 10]), utc);
+    expect(day.mean).toBe(180);
+  });
+
+  it('averages a past day of wind directions to about 0°', () => {
+    const [day] = reduceHourlyToDays(hours([350, 10]), utc, 'circular');
+    expect(day.mean).toBeCloseTo(0, 5);
+  });
+
+  it('gives no value when 0° and 180° cancel', () => {
+    const [day] = reduceHourlyToDays(hours([0, 180]), utc, 'circular');
+    expect(day.mean ?? null).toBeNull();
+    expect(day.hours).toBe(2);
+  });
+
+  it('uses the circular mean only for the wind-direction sensor in the daily view', async () => {
+    const today = utc.startOfDay(Date.now());
+    const yesterday = utc.addDays(today, -1);
+    const at = (h) => new Date(yesterday.getTime() + h * 3600_000).toISOString();
+    const series = (a, b) => [{ start: at(0), mean: a }, { start: at(1), mean: b }];
+    const hass = {
+      config: { latitude: 47.4, longitude: 8.5, time_zone: 'UTC' },
+      callWS: vi.fn().mockResolvedValue({
+        'sensor.wind_dir': series(350, 10),
+        'sensor.humidity': series(350, 10),
+        'sensor.temp': [
+          { start: at(0), mean: 10, min: 10, max: 12 },
+          { start: at(1), mean: 20, min: 18, max: 22 },
+        ],
+      }),
+    };
+    const out = await new MeasuredDataSource(hass, {
+      days: 2,
+      sensors: {
+        temperature: 'sensor.temp',
+        humidity: 'sensor.humidity',
+        wind_direction: 'sensor.wind_dir',
+      },
+    }, utc)._fetchAggregates();
+    const day = out.find((e) => e.datetime === yesterday.toISOString());
+    expect(day.wind_bearing).toBeCloseTo(0, 5);
+    expect(day.humidity).toBe(180);
   });
 });
