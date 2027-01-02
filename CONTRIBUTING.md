@@ -106,17 +106,17 @@ reviewer) is described in
 Pure-function unit tests live under `tests/` and run via Vitest. See
 [TESTING.md](TESTING.md) for the conventions on what is in scope (data
 layer, classifier, formatting helpers, editor partial smoketests) and
-what is intentionally not covered (Lit lifecycle, Chart.js drawing,
+what is intentionally not covered (Lit lifecycle, uPlot drawing,
 full editor DOM). New PRs that touch `src/condition-classifier.ts`,
 `src/data-source.ts`, or `src/format-utils.ts` should extend the
 corresponding test file.
 
 PRs that change an editor render partial (`src/editor/render-*.ts`)
-should extend the matching `tests/editor-render-*.test.js` smoketest:
-add cases for any new toggle, sub-section heading, or
-`hasSensor` / `hasLiveValue` gating. The smoketests render with mock
-`EditorLike` + `EditorContext` so they're cheap to extend — see the
-existing files for the pattern.
+should extend `tests/editor-schema.test.js` (and `tests/editor.test.js`
+for editor mutators): add cases for any new toggle, sub-section
+heading, or `hasSensor` / `hasLiveValue` gating. The smoketests render
+with mock `EditorLike` + `EditorContext` so they're cheap to extend —
+see `tests/editor-schema.test.js` for the pattern.
 
 For UI changes that need eyeballing against a real Home Assistant
 instance, see [LOCAL-TESTING.md](LOCAL-TESTING.md) for a Docker-based
