@@ -24,5 +24,8 @@ export function circularMean(degrees: readonly number[]): number | null {
   // Mean resultant length, so the tolerance does not grow with the
   // number of hours.
   if (Math.hypot(sinSum, cosSum) <= CANCELLED_RESULTANT * count) return null;
-  return (Math.atan2(sinSum, cosSum) * (180 / Math.PI) + 360) % 360;
+  // Trigonometry turns a steady 202.5° into 202.49999999999997°, which
+  // falls into the neighbouring arrow sector.
+  const deg = Math.atan2(sinSum, cosSum) * (180 / Math.PI) + 360;
+  return (Math.round(deg * 1e6) / 1e6) % 360;
 }
