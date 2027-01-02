@@ -15,7 +15,6 @@ blocks the release pipeline.
 ```bash
 # Unit
 npm test                    # one-shot, used by CI (runner's zone, UTC in CI)
-npm run test:tz             # time-zone-sensitive specs under UTC, Zurich, Denver
 npm run test:watch          # live-reload while writing tests
 npm run coverage            # vitest run --coverage with v8 provider
 
@@ -25,10 +24,17 @@ npm run test:e2e:update     # regenerate visual baselines after a
                             # deliberate UI change
 ```
 
-`npm run build` chains: typecheck → unit → rollup. The E2E suite is
+`npm run build` chains: lint → typecheck → unit → rollup. The E2E suite is
 **not** chained into `build` (it needs the bundle to already be on
-disk and Playwright's Chromium). CI runs them sequentially —
-typecheck → unit → coverage → bundle → e2e.
+disk and Playwright's Chromium).
+
+In CI (`.github/workflows/build.yml`), the full pipeline runs sequentially:
+audit → lint → depcheck → typecheck → unit → time-zone matrix → coverage →
+bundle → bundle budget → e2e → perf gate. The time-zone matrix runs the
+whole Vitest suite (`TZ="$tz" npx vitest run`) under `Europe/Zurich`,
+`America/Denver`, and `Pacific/Kiritimati` in addition to the runner's
+default `UTC` run — you can run the same command locally with any `TZ`
+value.
 
 ## Coverage gate
 
@@ -172,7 +178,7 @@ alone whether the diff is intended.
 ## What to add when
 
 - New classifier rule or threshold → extend
-  `condition-classifier.test.ts` with both a positive and a "just
+  `tests/condition-classifier.test.js` with both a positive and a "just
   below the threshold" negative case.
 - New sensor-driven field in `_buildForecast` → assert it surfaces
   in `entry` in the canonical-shape test.
@@ -184,7 +190,7 @@ alone whether the diff is intended.
   `config-changed` event with the expected delta in `editor.test.js`
   (Vitest, jsdom mutator-shape coverage).
 - New editor partial / sub-section → extend the smoketest in
-  `tests/editor-render-<partial>.test.js`: assert section heading,
+  `tests/editor-schema.test.js`: assert section heading,
   sub-section headings, and gating around any new toggle.
 
 ## What is intentionally not tested

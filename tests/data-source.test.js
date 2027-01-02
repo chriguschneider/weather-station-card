@@ -902,8 +902,8 @@ describe('lux day cache with the browser east of the server zone (#352)', () => 
   // window day used to be parsed in the browser's zone, which lands before
   // the server-midnight fetch start and was never written to the cache.
   // The source now takes every day boundary from its Calendar, so the
-  // process zone no longer matters here; npm run test:tz runs this file
-  // in three process zones to prove it.
+  // process zone no longer matters here; CI runs the whole suite in
+  // several process zones to prove it.
   const sensors = { illuminance: 'sensor.lux' };
   let storage;
   let hass;

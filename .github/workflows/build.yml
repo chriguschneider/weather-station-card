@@ -106,8 +106,7 @@ jobs:
         # The runner is UTC; the card keeps its own calendar per card
         # (ADR-0030), so the whole suite also runs with the host in other
         # zones: Zurich (DST, server zone of most users), Denver (west of
-        # UTC, DST), Kiritimati (UTC+14, the far edge). Replaces the
-        # hand-kept `npm run test:tz` file list, which never ran in CI.
+        # UTC, DST), Kiritimati (UTC+14, the far edge).
         run: |
           for tz in Europe/Zurich America/Denver Pacific/Kiritimati; do
             echo "::group::TZ=$tz"
