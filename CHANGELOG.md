@@ -9,6 +9,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Wind around north keeps its direction in the today view's 3-hour blocks and on past days of the daily view.
+- Wind direction labels now use the local compass abbreviations in Greek, Spanish, Italian and Swedish, and fix northeast in Danish and Norwegian.
+- Wind arrows for text directions (`WNW`, `NNW`) now point in the right direction, and unrecognised text directions show a warning icon instead of a blank icon.
 
 ## [3.2.0-beta.4] — 2026-12-31
 

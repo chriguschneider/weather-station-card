@@ -109,7 +109,7 @@ const nb: LocaleEntry = {
     'in': 'in'
   },
   'cardinalDirections': [
-      'N', 'N-NE', 'NE', 'Ø-NØ', 'Ø', 'Ø-SØ', 'SØ', 'S-SØ',
+      'N', 'N-NØ', 'NØ', 'Ø-NØ', 'Ø', 'Ø-SØ', 'SØ', 'S-SØ',
       'S', 'S-SV', 'SV', 'V-SV', 'V', 'V-NV', 'NV', 'N-NV', 'N'
   ],
   'clear-night': 'Klar natt',
