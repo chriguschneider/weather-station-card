@@ -6,11 +6,27 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
+## [3.2.0-beta.5] — 2027-01-02
 
-- Wind around north keeps its direction in the today view's 3-hour blocks and on past days of the daily view.
-- Wind direction labels now use the local compass abbreviations in Greek, Spanish, Italian and Swedish, and fix northeast in Danish and Norwegian.
-- Wind arrows for text directions (`WNW`, `NNW`) now point in the right direction, and unrecognised text directions show a warning icon instead of a blank icon.
+![Five days before and after the update: on the three days with wind from around north, the arrow pointed up as if the wind came from the south; now it points down. The other two days are unchanged.](https://raw.githubusercontent.com/chriguschneider/weather-station-card/master/images/3.2-beta5-wind-around-north.png)
+
+**Wind from the north now gets the right arrow.** When the wind swung around north, the card averaged it to south and drew the arrow the wrong way round. That is fixed for your station's days and for the today view. Compass labels are also corrected in Greek, Spanish, Italian, Swedish, Danish and Norwegian.
+
+**Beta.** Fifth beta of 3.2. HACS only offers it if you enabled beta versions for this card: HACS → Weather Station Card → ⋮ → Redownload → pick 3.2.0-beta.5. If anything looks or behaves differently from 3.1.0, please [open an issue](https://github.com/chriguschneider/weather-station-card/issues).
+
+**What you need to do:** nothing. Refresh the browser cache after updating (hard reload, or clear the app cache in the Home Assistant companion app).
+
+### Details
+
+#### Fixed
+
+- The wind arrow of past days and today (station data in the daily view) and of the 3-hour blocks in the today view averages directions the way a compass does, so 350° and 10° give north. If the directions cancel each other out, for example half north and half south, no arrow is shown.
+- Greek compass labels were mixed up (east never appeared). Spanish and Italian now use O, SO and NO for the west side, Swedish uses its own letters, and northeast is NØ in Danish and Norwegian.
+- Weather entities that give the wind direction as text: the arrows for `WNW` and `NNW` were swapped in the daily and hourly forecast columns, and an unknown text now shows a warning icon instead of nothing.
+
+#### Under the hood
+
+- Troubleshooting guide corrected: an entity that only has hourly forecasts works with `forecast.type: hourly` or `today`. Contributor guides updated.
 
 ## [3.2.0-beta.4] — 2026-12-31
 
