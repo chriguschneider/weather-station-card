@@ -589,10 +589,34 @@ describe('wind rows', () => {
   it('direction icon and text', () => {
     expect(windDirIcon(0)).toBe('arrow-down');
     expect(windDirIcon('NE')).toBe('arrow-bottom-left');
-    expect(windDirIcon('WNW')).toBe('arrow-down');
-    expect(windDirIcon('??')).toBeUndefined();
+    expect(windDirIcon('WNW')).toBe('arrow-bottom-right');
+    expect(windDirIcon('??')).toBe('alert-circle-outline');
     expect(windDirText(en.cardinalDirections, 90)).toBe(en.cardinalDirections[4]);
     expect(windDirText(en.cardinalDirections, 'SW')).toBe('SW');
+  });
+
+  it('every 16-point English label matches its angle in degrees', () => {
+    const labels = [
+      'N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
+      'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW',
+    ];
+    labels.forEach((label, i) => {
+      expect(windDirIcon(label), label).toBe(windDirIcon(i * 22.5));
+    });
+  });
+
+  it('unknown direction labels return alert-circle-outline, never an arrow', () => {
+    for (const bad of ['??', '', 'NORTH', 'toString']) {
+      const icon = windDirIcon(bad);
+      expect(icon, bad).toBe('alert-circle-outline');
+      expect(icon).not.toMatch(/^arrow-/);
+    }
+    const el = host(renderForecastWind(
+      makeCtx({ config: { forecast: {} } }),
+      [{ datetime: '2026-10-01T12:00:00Z', wind_speed: 5, wind_bearing: '??' }],
+      10,
+    ));
+    expect(el.querySelector('use')?.getAttribute('href')).toBe('#wsc-i-alert-circle-outline');
   });
 
   it('live rows', () => {

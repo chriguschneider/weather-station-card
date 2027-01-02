@@ -28,6 +28,31 @@ describe('locale loaders', () => {
   });
 });
 
+describe('cardinal directions', () => {
+  it.each(['en', ...files])('%s has 17 entries, 16 unique and closing on the first', async (lang) => {
+    await ensureLocaleLoaded(lang);
+    const dirs = locale[lang].cardinalDirections;
+    expect(dirs).toHaveLength(17);
+    expect(new Set(dirs.slice(0, 16)).size).toBe(16);
+    expect(dirs[16]).toBe(dirs[0]);
+  });
+
+  it.each([
+    ['el', ['Β', 'Β-ΒΑ', 'ΒΑ', 'Α-ΒΑ', 'Α', 'Α-ΝΑ', 'ΝΑ', 'Ν-ΝΑ', 'Ν', 'Ν-ΝΔ', 'ΝΔ', 'Δ-ΝΔ', 'Δ', 'Δ-ΒΔ', 'ΒΔ', 'Β-ΒΔ', 'Β']],
+    ['es', ['N', 'N-NE', 'NE', 'E-NE', 'E', 'E-SE', 'SE', 'S-SE', 'S', 'S-SO', 'SO', 'O-SO', 'O', 'O-NO', 'NO', 'N-NO', 'N']],
+    ['it', ['N', 'N-NE', 'NE', 'E-NE', 'E', 'E-SE', 'SE', 'S-SE', 'S', 'S-SO', 'SO', 'O-SO', 'O', 'O-NO', 'NO', 'N-NO', 'N']],
+    ['sv', ['N', 'N-NO', 'NO', 'O-NO', 'O', 'O-SO', 'SO', 'S-SO', 'S', 'S-SV', 'SV', 'V-SV', 'V', 'V-NV', 'NV', 'N-NV', 'N']],
+  ])('%s uses the local 16-point compass labels', async (lang, expected) => {
+    await ensureLocaleLoaded(lang);
+    expect(locale[lang].cardinalDirections).toEqual(expected);
+  });
+
+  it.each(['da', 'nb'])('%s writes northeast with Ø', async (lang) => {
+    await ensureLocaleLoaded(lang);
+    expect(locale[lang].cardinalDirections.slice(1, 4)).toEqual(['N-NØ', 'NØ', 'Ø-NØ']);
+  });
+});
+
 // The 3-hour pressure change is shown in the row's unit (ADR-0035).
 describe('pressure tooltip template', () => {
   it.each(['en', ...files])('%s takes the unit as {unit}', async (lang) => {

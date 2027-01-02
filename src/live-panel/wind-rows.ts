@@ -8,16 +8,24 @@ import { sanitizeForecastEntries } from '../chart/sanitize.js';
 import { CANONICAL_UNIT, fromCanonical, parseUnit, roundForDisplay } from '../utils/units.js';
 import { attrEntity, shownText, shownValue, unitLabel, type LivePanelCtx } from './context.js';
 
-const ICON_INDEX_BY_DIR: Record<string, number> = {
+const ICON_INDEX_BY_DIR: Readonly<Record<string, number | undefined>> = {
   N: 0, NNE: 1, NE: 1, ENE: 2, E: 2, ESE: 3, SE: 3, SSE: 4, S: 4,
-  SSW: 5, SW: 5, WSW: 6, W: 6, NW: 7, NNW: 7, WNW: 8,
+  SSW: 5, SW: 5, WSW: 6, W: 6, WNW: 7, NW: 7, NNW: 8,
 };
 
-/** Arrow icon for a bearing in degrees or a compass label; index 9 is
- *  the unknown-direction fallback. */
+const UNKNOWN_DIR_ICON = 'alert-circle-outline';
+
+/** Arrow icon for a bearing in degrees or a compass label; an unknown
+ *  label falls back to `alert-circle-outline`. */
 export function windDirIcon(deg: number | string): string {
-  if (typeof deg === 'number') return cardinalDirectionsIcon[Math.floor((deg + 22.5) / 45.0)];
-  return cardinalDirectionsIcon[ICON_INDEX_BY_DIR[deg] ?? 9];
+  if (typeof deg === 'number') {
+    return cardinalDirectionsIcon[Math.floor((deg + 22.5) / 45.0)];
+  }
+  const idx = ICON_INDEX_BY_DIR[deg];
+  if (typeof idx !== 'number') {
+    return UNKNOWN_DIR_ICON;
+  }
+  return cardinalDirectionsIcon[idx];
 }
 
 /** Localised compass label of a bearing; a label passes through. */
